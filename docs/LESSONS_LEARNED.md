@@ -84,3 +84,9 @@ Each one also has the lesson I'd apply on a real project.
 - **Symptom:** `git clone` failed for `data-portfolio`.
 - **Fix:** created the repo, and chose a name that describes the project: `cdd-remediation-lakehouse`, one repo per project.
 - **Lesson:** one repo per project keeps CI/CD and deployment simple, and a descriptive name helps people understand the project at a glance.
+
+### 15. Merge conflict in README.md
+- **Symptom:** GitHub showed "2 conflicts" in `README.md` when merging a pull request.
+- **Cause:** the README was edited on GitHub (on `main`) while the branch also had README changes made on my PC.
+- **Fix:** resolved the conflict in GitHub's editor by keeping the newest full version and removing the conflict markers, then merged.
+- **Lesson:** always `git checkout main` and `git pull` before creating a branch, and edit a file in one place only (website or PC).

@@ -9,6 +9,7 @@ It turns raw customer and transaction records into a prioritised review queue fo
 ![Unity Catalog](https://img.shields.io/badge/Unity_Catalog-1B3139?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![SQL](https://img.shields.io/badge/SQL-4479A1?style=for-the-badge&logo=databricks&logoColor=white)
+![dbt](https://img.shields.io/badge/dbt-FF694B?style=for-the-badge&logo=dbt&logoColor=white)
 ![Apache Airflow](https://img.shields.io/badge/Airflow-017CEE?style=for-the-badge&logo=apacheairflow&logoColor=white)
 ![NetworkX](https://img.shields.io/badge/NetworkX-2C5BB4?style=for-the-badge)
 ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
@@ -47,6 +48,8 @@ flowchart LR
         SI --> TXN["Transaction flags<br/>structuring · high-risk · large"]
         SI --> NET["Entity links<br/>shared address ·<br/>owner is customer"]
         POP & DQ & MDR & TXN --> GOLD["🥇 Gold<br/>review priority queue"]
+        SI --> DBT["🧱 dbt (SQL)<br/>staging → intermediate → marts<br/>19 tests"]
+        DBT -.->|parity test| GOLD
     end
 
     VOL --> BR
@@ -65,6 +68,7 @@ flowchart LR
 | Storage | Unity Catalog volume, Delta Lake | Raw files and versioned tables in a governed catalog |
 | Processing | PySpark on Databricks serverless | Bronze → silver → gold transformations |
 | Analysis | Spark SQL, window functions | Overdue reviews, MDR gaps, 7-day rolling structuring detection |
+| Transformation & testing | dbt (dbt-databricks) | Gold layer rebuilt as SQL models with 19 tests, including a parity test against the PySpark results |
 | Entity resolution | PySpark, NetworkX, Matplotlib | Simplified Quantexa-style network of linked customers |
 | Reporting | Databricks AI/BI dashboard | Review queue, data quality and risk flags |
 | Orchestration | Apache Airflow (Astro CLI) | Scheduled run + data quality gates |
@@ -74,7 +78,7 @@ flowchart LR
 
 ## 📊 Results
 
-Every result was checked against an independent pandas calculation (see [`EXPECTED_RESULTS.md`](EXPECTED_RESULTS.md)).
+I cross-checked every figure with an independent pandas script ([`validation/validate_results.py`](validation/validate_results.py)), and the Spark output matched exactly.
 
 | Metric | Result |
 |---|---|
@@ -95,6 +99,25 @@ Every result was checked against an independent pandas calculation (see [`EXPECT
 Blue = individual, red = company. Green line = shared address, orange line = company owner who is also a customer.
 
 ![Entity network](evidence/07_entity_network.png)
+
+### dbt: models, tests and lineage
+I rebuilt the gold layer in dbt (staging → intermediate → marts) and added 19 tests: `unique`, `not_null`,
+`accepted_values`, `relationships`, a **parity test** that checks the dbt review queue matches the PySpark one tier by tier,
+and a **data quality gate** on the duplicate rate. All tests pass.
+
+![dbt lineage](evidence/dbt_lineage.png)
+
+<details>
+<summary>📸 dbt run, test and docs</summary>
+
+![dbt run](evidence/dbt_run_1.png)
+![dbt run](evidence/dbt_run_2.png)
+![dbt test](evidence/dbt_test.png)
+![dbt docs](evidence/dbt_docs_1.png)
+![dbt docs](evidence/dbt_docs_2.png)
+![dbt docs](evidence/dbt_docs_3.png)
+
+</details>
 
 <details>
 <summary>📸 More evidence: notebook outputs</summary>
@@ -134,11 +157,12 @@ cdd-remediation-lakehouse/
 │   ├── 01_ingest_and_clean.py   # bronze → silver
 │   ├── 02_cdd_analysis.py       # four analyses → gold
 │   └── 03_entity_links.py       # Quantexa-style network + graph
+├── dbt/                    # Gold layer as dbt models + tests (staging → intermediate → marts)
 ├── airflow/                # DAG: trigger Databricks job + data quality gates
 ├── evidence/               # Screenshots of real runs
 ├── docs/LESSONS_LEARNED.md # Problems hit and how they were fixed
-├── dashboard_queries.sql   # Dashboard datasets
-└── EXPECTED_RESULTS.md     # Independent check of the results
+├── validation/             # Independent pandas check of the results
+└── dashboard_queries.sql   # Dashboard datasets
 ```
 
 ---
@@ -163,25 +187,28 @@ databricks workspace import-dir .\notebooks /Users/<your-email>/cdd-remediation-
 ```
 
 Then run notebooks **01 → 02 → 03** on serverless compute, and build the dashboard from `dashboard_queries.sql`.
-To regenerate the data: `python data_generators/run_all.py`.
+
+**dbt** (after the notebooks have built the silver tables):
+
+```powershell
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install dbt-databricks
+# copy dbt/profiles.yml.example to $HOME\.dbt\profiles.yml and set your SQL warehouse http_path
+cd dbt
+dbt run; dbt test; dbt docs generate
+```
+
+To regenerate the data: `python data_generators/run_all.py`. To validate the results: `python validation/validate_results.py`.
 
 ---
 
-## 🗺️ Roadmap
+## 🔭 Next steps
 
-- [x] Bronze / silver / gold pipeline on Databricks
-- [x] Four CDD analyses and review priority queue
-- [x] Entity network (simplified Quantexa-style)
-- [x] Databricks dashboard
-- [x] Airflow DAG with data quality gates (written)
-- [ ] **dbt** models and tests for the gold layer
-- [ ] **pytest** unit tests for the cleaning logic
-- [ ] **CI/CD** with GitHub Actions (lint, tests, dbt checks, deploy)
-- [ ] **Databricks Asset Bundles** (the job defined as code)
-- [ ] Airflow running locally against Databricks
-- [ ] Unity Catalog governance: table comments, permissions, lineage
-- [ ] Power BI report
-- [ ] **AI agent:** drafts a case note per customer from the gold record
+- **Unit tests** (pytest) for the cleaning logic, and **CI/CD** with GitHub Actions
+- **Databricks Asset Bundles** to define and deploy the job as code
+- **Airflow** orchestration with data quality gates
+- **Unity Catalog** governance: table comments, permissions and lineage
+- **AI agent** that drafts a case note for each urgent customer
 
 ---
 
@@ -193,4 +220,4 @@ Real problems hit while building this project, and how they were fixed: [docs/LE
 
 ## 👩‍💻 About
 
-Built by **Di Zhang**, data engineer (KPMG, Alibaba, eBay). This project recreates the kind of work I did on a bank's CDD remediation programme, using a modern lakehouse stack.
+I'm **Di Zhang**, a data engineer with experience at KPMG, Alibaba and eBay. I built this project to recreate the kind of work I did on a bank's CDD remediation programme, using a modern lakehouse stack.
