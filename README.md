@@ -53,3 +53,6 @@ Output: `gold_customer_review_priority`, an explainable score and tier per custo
 
 ## Next: AI agent version
 An agent that reads a customer's gold record and drafts a short case note: what's missing, which flags fired, and what the analyst should check first.
+
+## Lessons learned
+Problems hit while building this project and how they were fixed: [docs/LESSONS_LEARNED.md](docs/LESSONS_LEARNED.md)
