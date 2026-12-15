@@ -90,3 +90,9 @@ Each one also has the lesson I'd apply on a real project.
 - **Cause:** the README was edited on GitHub (on `main`) while the branch also had README changes made on my PC.
 - **Fix:** resolved the conflict in GitHub's editor by keeping the newest full version and removing the conflict markers, then merged.
 - **Lesson:** always `git checkout main` and `git pull` before creating a branch, and edit a file in one place only (website or PC).
+
+### 16. The default branch wasn't `main`
+- **Symptom:** `git pull origin main` → `fatal: couldn't find remote ref main`, and the README changes didn't appear on the repo page.
+- **Cause:** the first branch pushed to the new, empty repo (`feature/cdd-pipeline-v1`) became the default branch, so there was no `main`, and merges went into the feature branch.
+- **Fix:** created `main` from that branch, pushed it, set it as the default branch in GitHub Settings, ran `git remote set-head origin -a`, and committed the latest README and evidence to `main`.
+- **Lesson:** when creating a repo, initialise it with a README so `main` exists from the start; check `git remote show origin` if branches behave unexpectedly.
