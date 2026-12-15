@@ -1,0 +1,13 @@
+# Copy this file to %USERPROFILE%\.dbt\profiles.yml and fill in http_path.
+# Never commit your real profiles.yml or any token to GitHub.
+cdd_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      catalog: workspace
+      schema: cdd_dbt                     # dbt builds its tables here, separate from the notebook tables
+      host: dbc-eaff17cb-19c6.cloud.databricks.com
+      http_path: /sql/1.0/warehouses/REPLACE_WITH_YOUR_WAREHOUSE_ID
+      auth_type: oauth                    # signs in through the browser, no token needed
+      threads: 4

@@ -173,11 +173,12 @@ To regenerate the data: `python data_generators/run_all.py`.
 - [x] Four CDD analyses and review priority queue
 - [x] Entity network (simplified Quantexa-style)
 - [x] Databricks dashboard
+- [x] Airflow DAG with data quality gates (written)
 - [ ] **dbt** models and tests for the gold layer
 - [ ] **pytest** unit tests for the cleaning logic
 - [ ] **CI/CD** with GitHub Actions (lint, tests, dbt checks, deploy)
 - [ ] **Databricks Asset Bundles** (the job defined as code)
-- [ ] **Airflow** DAG running against Databricks (DAG written)
+- [ ] Airflow running locally against Databricks
 - [ ] Unity Catalog governance: table comments, permissions, lineage
 - [ ] Power BI report
 - [ ] **AI agent:** drafts a case note per customer from the gold record
