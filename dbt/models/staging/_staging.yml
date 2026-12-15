@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Customer records from silver, including flagged duplicates.
+    columns:
+      - name: customer_id
+        description: Unique customer record ID.
+        tests: [unique, not_null]
+      - name: customer_type
+        tests:
+          - accepted_values:
+              values: ["Individual", "Company"]
+      - name: risk_rating
+        tests:
+          - accepted_values:
+              values: ["High", "Medium", "Low"]
+
+  - name: stg_beneficial_owners
+    description: Beneficial owners of company customers.
+    columns:
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+
+  - name: stg_transactions
+    description: Customer transactions.
+    columns:
+      - name: transaction_id
+        tests: [unique, not_null]
+      - name: direction
+        tests:
+          - accepted_values:
+              values: ["IN", "OUT"]
