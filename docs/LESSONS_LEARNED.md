@@ -102,3 +102,9 @@ Each one also has the lesson I'd apply on a real project.
 - **Cause:** the earlier files were written before any lint rules existed.
 - **Fix:** `ruff check . --fix` fixed all 8 automatically; `ruff check .` then passed, and CI went green.
 - **Lesson:** add linting and CI at the start of a project, so style issues are caught one at a time instead of all at once.
+
+### 18. The CD workflow didn't appear in GitHub Actions
+- **Symptom:** after adding the GitHub secrets, the Actions tab listed only **CI**, so there was no CD workflow to run.
+- **Cause:** `cd.yml` was only on my PC. GitHub only shows and triggers workflows whose files are on the default branch (`main`).
+- **Fix:** pushed `cd.yml` on a branch, opened a pull request, merged it after CI passed; CD then ran automatically and deployed the job to prod.
+- **Lesson:** a workflow that triggers on `workflow_run` or `workflow_dispatch` must be merged to `main` before it can run; check the Actions sidebar after adding a new workflow.
