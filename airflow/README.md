@@ -12,16 +12,14 @@ Airflow (local, Astro CLI)                       Databricks
 └──────────────────────────┘              └──────────────────────────────────┘
 ```
 
-## 1. Create the Databricks Job (in Databricks)
-1. Jobs & Pipelines → Create → Job, name it `cdd_remediation`.
-2. Add three notebook tasks in order, each depending on the previous one:
-   `ingest_and_clean` (01) → `cdd_analysis` (02) → `entity_links` (03). Compute: serverless.
-3. Run it once from the UI to check it works. Copy the **Job ID** from the job page.
+## 1. The Databricks Job (in Databricks)
+The job `cdd_remediation` is created by the CD workflow (Databricks Asset Bundles, prod target).
+Open Jobs & Pipelines → `cdd_remediation` and copy its **Job ID** from Job details.
 
 ## 2. Get connection details (in Databricks)
 - **Workspace URL**: the address in your browser, e.g. `https://xxxx.cloud.databricks.com`.
 - **Personal access token**: Settings → Developer → Access tokens → Generate new token. Treat it like a password; never commit it to GitHub.
-- **SQL warehouse name**: SQL Warehouses → the name of your serverless warehouse.
+- **SQL warehouse HTTP path**: SQL Warehouses → your serverless warehouse → Connection details → HTTP path.
 
 ## 3. Run Airflow locally (on your PC)
 Needs **Docker Desktop**. The easiest way is the Astro CLI:
@@ -33,14 +31,15 @@ Needs **Docker Desktop**. The easiest way is the Astro CLI:
     # add the line from requirements.txt into ./requirements.txt
     astro dev start
 
-Airflow opens at http://localhost:8080 (user `admin`, password `admin`).
+Docker Desktop must be open with **Engine running**. Airflow opens at http://localhost:8080.
 
 ## 4. Configure Airflow (in the Airflow UI)
-- Admin → Connections → `databricks_default`: Connection type **Databricks**, Host = workspace URL, Password = token.
-- Admin → Variables: `cdd_job_id` = your Job ID; `cdd_sql_warehouse` = your SQL warehouse name.
+- Admin → Connections → `databricks_default`: Connection type **Databricks**, Host = workspace URL, Password = token,
+  Extra = `{"http_path": "/sql/1.0/warehouses/<id>"}`.
+- Admin → Variables: `cdd_job_id` = your Job ID.
 
 ## 5. Run it
-Turn the DAG on and click **Trigger DAG**. Take screenshots of the Graph view (all tasks green) for `evidence/`.
+Unpause the DAG and click **Trigger** (unpausing also starts a run for the latest scheduled time). Take screenshots of the Graph view (all tasks green) for `evidence/`.
 
 ## If something doesn't work
 - If Free Edition doesn't allow tokens or API access, keep the scheduling in **Databricks Jobs** itself

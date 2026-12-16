@@ -108,3 +108,15 @@ Each one also has the lesson I'd apply on a real project.
 - **Cause:** `cd.yml` was only on my PC. GitHub only shows and triggers workflows whose files are on the default branch (`main`).
 - **Fix:** pushed `cd.yml` on a branch, opened a pull request, merged it after CI passed; CD then ran automatically and deployed the job to prod.
 - **Lesson:** a workflow that triggers on `workflow_run` or `workflow_dispatch` must be merged to `main` before it can run; check the Actions sidebar after adding a new workflow.
+
+### 19. Unpausing the DAG started an extra run
+- **Symptom:** after unpausing `cdd_remediation` in Airflow and clicking Trigger, two runs appeared: one for 06:00 and one for the manual trigger.
+- **Cause:** with a cron schedule, the scheduler creates a run for the most recent scheduled time (06:00 that morning) as soon as the DAG is unpaused, even with `catchup=False`.
+- **Fix:** nothing needed: Databricks queued the second job run behind the first, and both Airflow runs finished green (2 min 25 s and 3 min 56 s for the Databricks task).
+- **Lesson:** expect one immediate run when unpausing a scheduled DAG; trigger manually only if you need an extra run, and keep the Databricks job's queueing on so overlapping runs wait instead of being skipped.
+
+### 20. The SQL warehouse setting didn't accept a template
+- **Symptom:** while preparing the run, the SQL checks used `sql_endpoint_name="{{ var.value.cdd_sql_warehouse }}"`.
+- **Cause:** that argument is not a templated field in `DatabricksSqlOperator`, so Airflow would have looked for a warehouse literally named `{{ var.value.cdd_sql_warehouse }}`.
+- **Fix:** removed the argument and set `{"http_path": "..."}` in the Extra field of the `databricks_default` connection, which the operator reads by default.
+- **Lesson:** check an operator's `template_fields` before using `{{ }}` in an argument; keep connection details in the Airflow connection, not in the DAG.
