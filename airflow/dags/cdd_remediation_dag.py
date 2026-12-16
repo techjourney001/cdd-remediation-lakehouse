@@ -6,9 +6,9 @@ Flow:
   check_output_rows  -> data quality gate: the gold review queue must not be empty
   check_duplicates   -> data quality gate: duplicate rate must stay below a threshold
 
-Setup (see airflow/README.md):
-  - Airflow connection "databricks_default": host = your workspace URL, password = personal access token,
-    extra = {"http_path": "<your SQL warehouse HTTP path>"} (used by the two SQL checks)
+Configuration (see airflow/README.md):
+  - Airflow connection "databricks_default": host = workspace URL, password = personal access token,
+    extra = {"http_path": "<SQL warehouse HTTP path>"} (used by the two SQL checks)
   - Airflow variable: cdd_job_id (the Databricks Job ID)
 """
 from datetime import datetime, timedelta

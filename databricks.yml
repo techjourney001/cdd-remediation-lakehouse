@@ -21,7 +21,7 @@ resources:
       name: cdd_remediation
       description: >
         CDD remediation pipeline: bronze -> silver (01), four analyses and review queue (02),
-        entity network (03). Runs on serverless compute.
+        entity network (03), Unity Catalog descriptions, PII tags and masked view (04). Runs on serverless compute.
       schedule:
         quartz_cron_expression: "0 0 6 ? * MON-FRI"   # weekdays 06:00
         timezone_id: Europe/London
@@ -44,6 +44,11 @@ resources:
             - task_key: cdd_analysis
           notebook_task:
             notebook_path: ./notebooks/03_entity_links.py
+        - task_key: governance
+          depends_on:
+            - task_key: entity_links
+          notebook_task:
+            notebook_path: ./notebooks/04_governance.py
       tags:
         project: cdd-remediation-lakehouse
 
