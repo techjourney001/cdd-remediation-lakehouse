@@ -1,0 +1,17 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [".venv", "dbt/target"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# Databricks notebooks: spark, display and %pip magics are provided by the runtime
+"notebooks/*.py" = ["F821", "E402", "I001", "E501"]
+"airflow/dags/*.py" = ["E501"]
+"data_generators/*.py" = ["E501", "E701", "E702", "I001"]
+"validation/*.py" = ["E501"]

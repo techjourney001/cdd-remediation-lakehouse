@@ -12,10 +12,10 @@ Setup (see airflow/README.md):
 """
 from datetime import datetime, timedelta
 
-from airflow import DAG
-from airflow.models import Variable
 from airflow.providers.databricks.operators.databricks import DatabricksRunNowOperator
 from airflow.providers.databricks.operators.databricks_sql import DatabricksSqlOperator
+
+from airflow import DAG
 
 default_args = {
     "owner": "di",
