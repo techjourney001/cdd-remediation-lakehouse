@@ -3,8 +3,7 @@
 **An end-to-end Customer Due Diligence (CDD) remediation pipeline on Databricks, built with simulated bank data.**
 It turns raw customer and transaction records into a prioritised review queue for a remediation team, and maps hidden links between customers in a Quantexa-style entity network.
 
-[![CI](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml)
-[![CD](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/cd.yml/badge.svg)](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/cd.yml).
+[![CI](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml) [![CD](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/cd.yml/badge.svg)](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/cd.yml)
 
 ![Databricks](https://img.shields.io/badge/Databricks-FF3621?style=for-the-badge&logo=databricks&logoColor=white)
 ![Apache Spark](https://img.shields.io/badge/PySpark-E25A1C?style=for-the-badge&logo=apachespark&logoColor=white)
@@ -189,6 +188,23 @@ The Databricks host and token are stored as GitHub repository secrets, never in 
 
 ---
 
+## 🌀 Orchestration with Airflow
+
+Airflow (run locally with the Astro CLI and Docker) triggers the Databricks prod job, waits for it to finish, then runs two
+SQL data quality gates on the results: [`airflow/dags/cdd_remediation_dag.py`](airflow/dags/cdd_remediation_dag.py).
+
+```
+run_cdd_job (DatabricksRunNowOperator) ──► check_output_rows  (review queue is not empty)
+                                       └─► check_duplicates   (duplicate rate < 5%)
+```
+
+Both runs on 16 Dec 2026 finished green: the Databricks job took 2–4 minutes and each check a few seconds.
+Setup steps are in [airflow/README.md](airflow/README.md).
+
+![Airflow DAG run](evidence/airflow-dag-run.png)
+
+---
+
 ## 🔍 How the analyses work
 
 | Analysis | Logic |
@@ -266,7 +282,6 @@ To regenerate the data: `python data_generators/run_all.py`. To validate the res
 
 ## 🔭 Next steps
 
-- **Airflow** orchestration with data quality gates
 - **Unity Catalog** governance: table comments, permissions and lineage
 - **AI agent** that drafts a case note for each urgent customer
 

@@ -7,8 +7,9 @@ Flow:
   check_duplicates   -> data quality gate: duplicate rate must stay below a threshold
 
 Setup (see airflow/README.md):
-  - Airflow connection "databricks_default": host = your workspace URL, password = personal access token
-  - Airflow variables: cdd_job_id (the Databricks Job ID), cdd_sql_warehouse (SQL warehouse name)
+  - Airflow connection "databricks_default": host = your workspace URL, password = personal access token,
+    extra = {"http_path": "<your SQL warehouse HTTP path>"} (used by the two SQL checks)
+  - Airflow variable: cdd_job_id (the Databricks Job ID)
 """
 from datetime import datetime, timedelta
 
@@ -42,7 +43,6 @@ with DAG(
     check_output_rows = DatabricksSqlOperator(
         task_id="check_output_rows",
         databricks_conn_id="databricks_default",
-        sql_endpoint_name="{{ var.value.cdd_sql_warehouse }}",
         sql="""
             SELECT assert_true(COUNT(*) > 0, 'Review queue is empty')
             FROM workspace.cdd.gold_customer_review_priority
@@ -52,7 +52,6 @@ with DAG(
     check_duplicates = DatabricksSqlOperator(
         task_id="check_duplicates",
         databricks_conn_id="databricks_default",
-        sql_endpoint_name="{{ var.value.cdd_sql_warehouse }}",
         sql="""
             SELECT assert_true(AVG(CAST(is_duplicate AS INT)) < 0.05,
                                'Duplicate rate is 5% or more: investigate the source extract')
