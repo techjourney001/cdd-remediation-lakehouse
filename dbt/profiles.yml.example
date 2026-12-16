@@ -1,5 +1,5 @@
 # Copy this file to %USERPROFILE%\.dbt\profiles.yml and fill in http_path.
-# Never commit your real profiles.yml or any token to GitHub.
+# Do not commit a real profiles.yml or any token.
 cdd_dbt:
   target: dev
   outputs:
