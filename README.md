@@ -164,6 +164,30 @@ A pull request can only be merged with confidence when both jobs are green.
 
 ---
 
+## 🔄 Continuous deployment
+
+After CI passes on `main`, the **CD** workflow ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)) deploys the job to
+**prod** with Databricks Asset Bundles. The job is defined as code in [`databricks.yml`](databricks.yml):
+three notebook tasks (`ingest_and_clean` → `cdd_analysis` → `entity_links`) on serverless compute, scheduled at 06:00
+London time on weekdays, with an email alert on failure.
+
+```
+pull request → CI (lint, tests, dbt parse) → merge to main → CI on main → CD: bundle validate + deploy -t prod
+```
+
+| Target | How it is deployed | Job name in Databricks |
+|---|---|---|
+| `dev` | `databricks bundle deploy -t dev` from my PC | `[dev …] cdd_remediation` (development mode adds the prefix) |
+| `prod` | GitHub Actions, automatically after CI on `main` | `cdd_remediation` |
+
+The Databricks host and token are stored as GitHub repository secrets, never in the code.
+
+![CD deploy to prod](evidence/cd-prod-deploy.png)
+
+![Prod job in Databricks](evidence/prod-job.png)
+
+---
+
 ## 🔍 How the analyses work
 
 | Analysis | Logic |
@@ -241,7 +265,6 @@ To regenerate the data: `python data_generators/run_all.py`. To validate the res
 
 ## 🔭 Next steps
 
-- **Continuous deployment:** Databricks Asset Bundles to define the job as code and deploy it from GitHub Actions on merge
 - **Airflow** orchestration with data quality gates
 - **Unity Catalog** governance: table comments, permissions and lineage
 - **AI agent** that drafts a case note for each urgent customer
