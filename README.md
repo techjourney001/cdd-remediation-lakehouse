@@ -4,6 +4,7 @@
 It turns raw customer and transaction records into a prioritised review queue for a remediation team, and maps hidden links between customers in a Quantexa-style entity network.
 
 [![CI](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml)
+[![CD](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/cd.yml/badge.svg)](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/cd.yml).
 
 ![Databricks](https://img.shields.io/badge/Databricks-FF3621?style=for-the-badge&logo=databricks&logoColor=white)
 ![Apache Spark](https://img.shields.io/badge/PySpark-E25A1C?style=for-the-badge&logo=apachespark&logoColor=white)
