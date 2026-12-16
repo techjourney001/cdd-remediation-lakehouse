@@ -1,0 +1,60 @@
+# Databricks Asset Bundle: the CDD remediation job defined as code.
+# Deploy:  databricks bundle deploy -t dev     Run:  databricks bundle run cdd_remediation -t dev
+bundle:
+  name: cdd_remediation_lakehouse
+
+sync:
+  exclude:                     # only code needs to go to the workspace
+    - data/**
+    - evidence/**
+    - data_generators/**
+    - tests/**
+
+variables:
+  notification_email:
+    description: Who gets an email if the job fails
+    default: dizhang58@outlook.com
+
+resources:
+  jobs:
+    cdd_remediation:
+      name: cdd_remediation
+      description: >
+        CDD remediation pipeline: bronze -> silver (01), four analyses and review queue (02),
+        entity network (03). Runs on serverless compute.
+      schedule:
+        quartz_cron_expression: "0 0 6 ? * MON-FRI"   # weekdays 06:00
+        timezone_id: Europe/London
+        pause_status: UNPAUSED                        # dev mode pauses it automatically
+      email_notifications:
+        on_failure:
+          - ${var.notification_email}
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: ingest_and_clean
+          notebook_task:
+            notebook_path: ./notebooks/01_ingest_and_clean.py
+        - task_key: cdd_analysis
+          depends_on:
+            - task_key: ingest_and_clean
+          notebook_task:
+            notebook_path: ./notebooks/02_cdd_analysis.py
+        - task_key: entity_links
+          depends_on:
+            - task_key: cdd_analysis
+          notebook_task:
+            notebook_path: ./notebooks/03_entity_links.py
+      tags:
+        project: cdd-remediation-lakehouse
+
+targets:
+  dev:
+    mode: development          # prefixes the job name with [dev ...] and pauses schedules
+    default: true
+    workspace:
+      host: https://dbc-eaff17cb-19c6.cloud.databricks.com
+
+  prod:
+    workspace:
+      host: https://dbc-eaff17cb-19c6.cloud.databricks.com
+      root_path: /Workspace/Users/dizhang58@outlook.com/.bundle/${bundle.name}/prod
