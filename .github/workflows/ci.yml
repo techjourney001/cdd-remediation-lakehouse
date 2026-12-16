@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  python:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Notebooks and DAG compile
+        run: python -m py_compile notebooks/*.py airflow/dags/*.py
+      - name: Unit tests (pytest)
+        run: pytest -v
+
+  dbt:
+    name: dbt parse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dbt
+        run: pip install dbt-databricks
+      - name: Write a CI profile (no real credentials needed to parse)
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml <<'YML'
+          cdd_dbt:
+            target: ci
+            outputs:
+              ci:
+                type: databricks
+                catalog: workspace
+                schema: cdd_dbt
+                host: example.cloud.databricks.com
+                http_path: /sql/1.0/warehouses/ci
+                token: not-a-real-token
+          YML
+      - name: dbt parse
+        working-directory: dbt
+        run: dbt parse
