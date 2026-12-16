@@ -96,3 +96,9 @@ Each one also has the lesson I'd apply on a real project.
 - **Cause:** the first branch pushed to the new, empty repo (`feature/cdd-pipeline-v1`) became the default branch, so there was no `main`, and merges went into the feature branch.
 - **Fix:** created `main` from that branch, pushed it, set it as the default branch in GitHub Settings, ran `git remote set-head origin -a`, and committed the latest README and evidence to `main`.
 - **Lesson:** when creating a repo, initialise it with a README so `main` exists from the start; check `git remote show origin` if branches behave unexpectedly.
+
+### 17. The linter failed on existing code
+- **Symptom:** the first `ruff check .` reported 8 errors: several imports on one line, unsorted imports and an unused import in the Airflow DAG.
+- **Cause:** the earlier files were written before any lint rules existed.
+- **Fix:** `ruff check . --fix` fixed all 8 automatically; `ruff check .` then passed, and CI went green.
+- **Lesson:** add linting and CI at the start of a project, so style issues are caught one at a time instead of all at once.

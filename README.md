@@ -3,6 +3,8 @@
 **An end-to-end Customer Due Diligence (CDD) remediation pipeline on Databricks, built with simulated bank data.**
 It turns raw customer and transaction records into a prioritised review queue for a remediation team, and maps hidden links between customers in a Quantexa-style entity network.
 
+[![CI](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml)
+
 ![Databricks](https://img.shields.io/badge/Databricks-FF3621?style=for-the-badge&logo=databricks&logoColor=white)
 ![Apache Spark](https://img.shields.io/badge/PySpark-E25A1C?style=for-the-badge&logo=apachespark&logoColor=white)
 ![Delta Lake](https://img.shields.io/badge/Delta_Lake-00ADD4?style=for-the-badge)
@@ -12,6 +14,9 @@ It turns raw customer and transaction records into a prioritised review queue fo
 ![dbt](https://img.shields.io/badge/dbt-FF694B?style=for-the-badge&logo=dbt&logoColor=white)
 ![Apache Airflow](https://img.shields.io/badge/Airflow-017CEE?style=for-the-badge&logo=apacheairflow&logoColor=white)
 ![NetworkX](https://img.shields.io/badge/NetworkX-2C5BB4?style=for-the-badge)
+![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)
+![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
 
 > Based on a real CDD remediation and Quantexa proof of concept I worked on at KPMG for a major UK bank (2023).
@@ -72,7 +77,9 @@ flowchart LR
 | Entity resolution | PySpark, NetworkX, Matplotlib | Simplified Quantexa-style network of linked customers |
 | Reporting | Databricks AI/BI dashboard | Review queue, data quality and risk flags |
 | Orchestration | Apache Airflow (Astro CLI) | Scheduled run + data quality gates |
-| Tooling | Databricks CLI, Git, GitHub | Upload, import, export, version control |
+| Testing | pytest, Ruff | 34 unit tests for the business rules and data generator; linting |
+| CI | GitHub Actions | Lint, compile, unit tests and `dbt parse` on every pull request and push to `main` |
+| Tooling | Databricks CLI, Git, GitHub | Upload, import, export, version control, pull requests |
 
 ---
 
@@ -132,6 +139,31 @@ and a **data quality gate** on the duplicate rate. All tests pass.
 
 ---
 
+## ✅ Testing and CI
+
+Every pull request runs the **CI** workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) on GitHub Actions:
+
+| Job | Checks |
+|---|---|
+| **Lint and unit tests** | `ruff check` · notebooks and Airflow DAG compile · **34 pytest unit tests** |
+| **dbt parse** | The dbt project parses: models, sources, refs and tests are valid |
+
+The unit tests cover the business rules in [`src/cdd/rules.py`](src/cdd/rules.py) – address standardisation, overdue reviews
+(including month-end dates), MDR gaps, the 7-day structuring window, large payments and the priority tier boundaries –
+plus checks that the simulated data is reproducible and contains the problems the pipeline must catch.
+A pull request can only be merged with confidence when both jobs are green.
+
+![CI checks](evidence/ci_checks.png)
+
+<details>
+<summary>📸 pytest output</summary>
+
+![pytest](evidence/pytest.png)
+
+</details>
+
+---
+
 ## 🔍 How the analyses work
 
 | Analysis | Logic |
@@ -158,6 +190,9 @@ cdd-remediation-lakehouse/
 │   ├── 02_cdd_analysis.py       # four analyses → gold
 │   └── 03_entity_links.py       # Quantexa-style network + graph
 ├── dbt/                    # Gold layer as dbt models + tests (staging → intermediate → marts)
+├── src/cdd/rules.py        # Business rules as plain Python (unit-tested)
+├── tests/                  # pytest unit tests
+├── .github/workflows/      # CI: lint, compile, tests, dbt parse
 ├── airflow/                # DAG: trigger Databricks job + data quality gates
 ├── evidence/               # Screenshots of real runs
 ├── docs/LESSONS_LEARNED.md # Problems hit and how they were fixed
@@ -200,12 +235,13 @@ dbt run; dbt test; dbt docs generate
 
 To regenerate the data: `python data_generators/run_all.py`. To validate the results: `python validation/validate_results.py`.
 
+**Tests and lint:** `pip install -r requirements-dev.txt`, then `ruff check .` and `pytest -v`.
+
 ---
 
 ## 🔭 Next steps
 
-- **Unit tests** (pytest) for the cleaning logic, and **CI/CD** with GitHub Actions
-- **Databricks Asset Bundles** to define and deploy the job as code
+- **Continuous deployment:** Databricks Asset Bundles to define the job as code and deploy it from GitHub Actions on merge
 - **Airflow** orchestration with data quality gates
 - **Unity Catalog** governance: table comments, permissions and lineage
 - **AI agent** that drafts a case note for each urgent customer
