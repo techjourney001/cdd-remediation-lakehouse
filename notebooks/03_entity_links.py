@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # CDD Remediation – 03 Entity links (a simplified, Quantexa-style view)
-# MAGIC Quantexa resolves records into real-world entities and builds networks between them.
+# MAGIC # CDD Remediation – 03 Entity links (a simplified entity-resolution view)
+# MAGIC Entity resolution groups records into real-world entities and builds networks between them.
 # MAGIC This notebook does a simplified version:
 # MAGIC - **Shared address:** different customers registered at the same standardised address
 # MAGIC - **Owner is also a customer:** a company's beneficial owner whose name matches an individual customer
