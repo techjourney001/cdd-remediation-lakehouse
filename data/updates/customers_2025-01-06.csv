@@ -1,0 +1,51 @@
+customer_id,customer_type,name,date_of_birth,company_reg_no,address_line1,town,postcode,risk_rating,last_review_date
+CUS-000158,Individual,Ava Walker,1967-09-14,,142 Church Lane,Birmingham,B1 6XS,Low,2024-12-05
+CUS-001172,Individual,Wei Chen,1971-12-13,,15 King Street,Liverpool,L1 3ZP,Medium,2024-12-04
+CUS-002852,Individual,Aisha Taylor,1953-05-03,,42 VICTORIA RD,Birmingham,B1 3NG,Low,2024-12-04
+CUS-000590,Individual,Aisha Walker,1979-12-01,,38 Station Road,Bristol,BS1 6FG,Low,2024-12-12
+CUS-001895,Company,Granite Engineering Ltd,,95444170,113 Station Road,Bristol,BS1 1SG,Low,2024-12-04
+CUS-001516,Company,Meridian Energy Ltd,,40513661,45 Station Road,London,EC1A 9XZ,Medium,2024-12-11
+CUS-002752,Individual,Ivy Hall,,,245 Park Avenue,Manchester,,Medium,2024-12-19
+CUS-002861,Company,Northern Logistics Ltd,,50170607,99 Church Lane,London,EC1A 8AY,High,2024-12-18
+CUS-000395,Company,Pioneer Holdings Ltd,,72203452,143 Queens Road,Birmingham,B1 3HG,Low,2024-12-05
+CUS-001857,Individual,Ava Williams,,,103 Green Lane,Leeds,LS1 7FS,Low,2025-01-03
+CUS-002453,Individual,Leo Robinson,1999-05-26,,142 Station Road,Glasgow,G1 9TB,Medium,2022-03-10
+CUS-002041,Individual,Aisha Robinson,1979-05-17,,194 Queens Road,Edinburgh,EH1 8HY,Medium,2024-01-27
+CUS-002495,Individual,Sophia Green,1991-09-23,,14 LONDON RD,Bristol,BS1 3HE,Medium,2020-02-03
+CUS-000079,Individual,Tom Walker,1984-02-10,,2 Victoria Road,London,EC1A 5HF,High,2022-03-15
+CUS-002106,Individual,Ivy Davies,1984-05-12,,37 Victoria Road,Birmingham,B1 5AU,High,2023-02-24
+CUS-001772,Individual,Harry Patel,1951-07-26,,92 Queens Road,Glasgow,G1 2RS,High,2023-01-21
+CUS-002362,Individual,Lily Wang,,,108 London Road,Liverpool,L1 5XB,High,2021-08-28
+CUS-001526,Company,Apex Energy Ltd,,26938532,139 Church Lane,Edinburgh,EH1 2QJ,Medium,2020-08-03
+CUS-002558,Company,Harbour Trading Ltd,,47407585,212 Green Lane,Bristol,BS1 1FH,Medium,2024-01-28
+CUS-002241,Individual,Oliver Wright,1951-01-26,,44 High Street,Birmingham,B1 5DU,Medium,2023-01-03
+CUS-001778,Company,Harbour Holdings Ltd,,,13 Green Lane,Glasgow,G1 5QG,Low,2021-05-21
+CUS-001614,Company,Meridian Services Ltd,,63255195,249 London Road,Manchester,M1 2NU,Low,2021-01-26
+CUS-000722,Individual,George Wilson,1974-09-20,,184 King Street,Glasgow,G1 1US,Low,2020-11-28
+CUS-000237,Individual,Sophia Robinson,1984-07-05,,92 Church Lane,Manchester,M1 2FY,Low,2022-10-12
+CUS-000440,Individual,Priya Khan,,,28 London Road,Bristol,BS1 7TY,High,2022-07-13
+CUS-000511,Individual,George Wright,1990-12-09,,155 Victoria Road,Liverpool,L1 9PY,Low,2023-07-19
+CUS-001540,Individual,Priya Thompson,1966-09-10,,150 VICTORIA RD,Edinburgh,EH1 5LF,Low,2024-04-14
+CUS-000629,Company,Riverside Energy Ltd,,76927800,184 Green Lane,Bristol,BS1 2YS,Medium,2020-07-10
+CUS-000393,Individual,Muhammad Wright,1988-01-10,,89 MILL LANE,Bristol,BS1 5TX,Low,2021-09-29
+CUS-000658,Company,Oak Trading Ltd,,78045733,118 CHURCH LANE,Glasgow,G1 5NR,Low,2022-01-22
+CUS-002099,Individual,Grace Davies,1956-11-11,,118 Park Avenue,Manchester,M1 4DF,Low,2020-07-27
+CUS-002032,Individual,Aisha Wang,1951-01-19,,246 Station Road,Bristol,BS1 4JU,Low,2024-07-21
+CUS-000528,Company,Harbour Supplies Ltd,,60082660,51 Church Lane,Edinburgh,EH1 4AA,Low,2021-09-06
+CUS-001585,Individual,Muhammad Chen,1992-04-03,,56 King Street,Edinburgh,EH1 7NW,Medium,2023-12-18
+CUS-002447,Individual,Charlie Hughes,,,61 Victoria Road,Glasgow,G1 6HQ,High,2024-01-07
+CUS-002076,Individual,Zara Taylor,1957-06-20,,232 King Street,Glasgow,,Low,2019-11-03
+CUS-001114,Company,Pioneer Logistics Ltd,,89486506,99 Green Lane,Bristol,BS1 3DE,Low,2020-03-23
+CUS-002356,Individual,Amelia Wang,1951-10-29,,164 Park Avenue,Liverpool,L1 2NX,Low,2023-01-19
+CUS-000745,Company,Granite Logistics Ltd,,85339864,39 Queens Road,Edinburgh,EH1 8HX,Low,2019-08-06
+CUS-001544,Company,Meridian Services Ltd,,38523451,7 High Street,Birmingham,B1 9NW,Medium,2023-10-01
+CUS-020001,Individual,Tom Smith,1980-04-16,,38 High Street,London,EC1A 2EF,Low,2025-01-02
+CUS-020002,Company,Atlas Energy Ltd,,22475936,184 London Road,Manchester,M1 8LT,Medium,2025-01-02
+CUS-020003,Individual,Jack Hall,2002-08-08,,217 King Street,Leeds,LS1 4YR,Low,2025-01-02
+CUS-020004,Company,Summit Services Ltd,,16858176,234 Mill Lane,Liverpool,L1 7QB,Medium,2025-01-02
+CUS-020005,Individual,Zara Johnson,1984-06-06,,246 Park Avenue,Leeds,LS1 4QH,Low,2025-01-02
+CUS-020006,Company,Northern Logistics Ltd,,87703849,58 High Street,Liverpool,L1 8WB,Medium,2025-01-02
+CUS-020007,Individual,Harry Davies,1950-07-20,,68 Victoria Road,Glasgow,G1 3TR,Low,2025-01-02
+CUS-020008,Company,Harbour Supplies Ltd,,24160165,180 Victoria Road,Manchester,M1 2YZ,Medium,2025-01-02
+CUS-020009,Individual,Jack Hughes,1962-01-04,,48 King Street,London,EC1A 2PP,Low,2025-01-02
+CUS-020010,Company,Apex Holdings Ltd,,96908009,178 Victoria Road,Birmingham,B1 4JB,Medium,2025-01-02

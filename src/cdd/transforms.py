@@ -22,7 +22,9 @@ from cdd.rules import (
     STRUCTURING_WINDOW_DAYS,
 )
 
-AUDIT_COLUMNS = ("_source_file", "_ingested_at")
+CUSTOMER_COLUMNS = ["customer_id", "customer_type", "name", "date_of_birth", "company_reg_no", "address_line1", "town",
+                    "postcode", "risk_rating", "last_review_date"]
+AUDIT_COLUMNS = ("_source_file", "_extract_date", "_ingested_at", "_rescued_data")
 
 
 # ---------- Bronze to silver ----------
@@ -31,22 +33,25 @@ def _blank_to_null(column: str) -> Column:
     return F.when(F.trim(F.col(column)) == "", None).otherwise(F.trim(F.col(column)))
 
 
-def clean_customers(bronze: DataFrame) -> DataFrame:
-    """Blanks to nulls, typed dates, standardised address, and duplicates linked to the record kept."""
+def type_customers(bronze: DataFrame) -> DataFrame:
+    """Blanks to nulls and typed dates."""
     c = bronze
     for column in ["date_of_birth", "last_review_date", "company_reg_no", "postcode", "address_line1"]:
         c = c.withColumn(column, _blank_to_null(column))
+    return (c.withColumn("date_of_birth", F.to_date("date_of_birth"))
+             .withColumn("last_review_date", F.to_date("last_review_date")))
 
+
+def link_duplicates(customers: DataFrame) -> DataFrame:
+    """Standardised address, and duplicates linked to the record kept."""
     address = F.upper(F.col("address_line1"))
     address = F.regexp_replace(address, r"\bRD\b", "ROAD")
     address = F.regexp_replace(address, r"\bST\b", "STREET")
     address = F.regexp_replace(address, r"\s+", " ")
 
-    c = (c.withColumn("date_of_birth", F.to_date("date_of_birth"))
-          .withColumn("last_review_date", F.to_date("last_review_date"))
-          .withColumn("address_std", address)
-          .withColumn("postcode_std", F.upper(F.regexp_replace("postcode", r"\s+", "")))
-          .withColumn("address_key", F.concat_ws("|", "address_std", F.coalesce("postcode_std", F.lit("")))))
+    c = (customers.withColumn("address_std", address)
+         .withColumn("postcode_std", F.upper(F.regexp_replace("postcode", r"\s+", "")))
+         .withColumn("address_key", F.concat_ws("|", "address_std", F.coalesce("postcode_std", F.lit("")))))
 
     # Same type, name, date of birth / registration number and address = the same customer
     duplicate_key = F.concat_ws("|", "customer_type", F.upper("name"),
@@ -56,10 +61,17 @@ def clean_customers(bronze: DataFrame) -> DataFrame:
     return (c.withColumn("dup_key", duplicate_key)
              .withColumn("kept_customer_id", F.first("customer_id").over(same_customer))
              .withColumn("is_duplicate", F.col("customer_id") != F.col("kept_customer_id"))
-             .drop("dup_key", *AUDIT_COLUMNS))
+             .drop("dup_key"))
 
 
 def clean_beneficial_owners(bronze: DataFrame) -> DataFrame:
+    """The owners in each company's latest extract.
+
+    An extract lists all the owners of the companies it mentions. Owners cannot be merged by name, because a company
+    can have two owners with the same name.
+    """
+    latest = Window.partitionBy("customer_id").orderBy(F.desc("_extract_date"))
+    bronze = bronze.withColumn("_rank", F.rank().over(latest)).filter("_rank = 1").drop("_rank")
     return bronze.withColumn("ownership_pct", F.col("ownership_pct").cast("int")).drop(*AUDIT_COLUMNS)
 
 

@@ -24,10 +24,10 @@ resources:
     cdd_remediation:
       name: cdd_remediation
       description: >
-        CDD remediation pipeline: bronze -> silver (01), four analyses and review queue (02),
+        CDD remediation pipeline: new files to bronze and silver (01), quality gate (01b), four analyses and review queue (02),
         entity network (03), Unity Catalog descriptions, PII tags and masked view (04). Runs on serverless compute.
       schedule:
-        quartz_cron_expression: "0 0 6 ? * MON-FRI"   # weekdays 06:00
+        quartz_cron_expression: "0 0 6 ? * MON-FRI"   # weekdays 06:00, the only schedule (Airflow runs on demand)
         timezone_id: Europe/London
         pause_status: UNPAUSED                        # dev mode pauses it automatically
       email_notifications:
@@ -43,9 +43,14 @@ resources:
         - task_key: ingest_and_clean
           notebook_task:
             notebook_path: ./notebooks/01_ingest_and_clean.py
-        - task_key: cdd_analysis
+        - task_key: quality_gate            # a failure stops the job before the gold tables change
           depends_on:
             - task_key: ingest_and_clean
+          notebook_task:
+            notebook_path: ./notebooks/01b_quality_gate.py
+        - task_key: cdd_analysis
+          depends_on:
+            - task_key: quality_gate
           notebook_task:
             notebook_path: ./notebooks/02_cdd_analysis.py
         - task_key: entity_links

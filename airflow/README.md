@@ -6,7 +6,7 @@ Databricks does the processing; Airflow triggers the Databricks job, waits for i
 Airflow (Astro CLI, Docker)                      Databricks
 ┌──────────────────────────┐   REST API   ┌──────────────────────────────────┐
 │ run_cdd_job ─────────────┼─────────────►│ Job "cdd_remediation"            │
-│     │                    │              │  01 → 02 → 03 → 04_governance    │
+│     │                    │              │  01 → 01b → 02 → 03 → 04         │
 │     ├─► check_output_rows│── SQL ──────►│ gold_customer_review_priority    │
 │     └─► check_duplicates │── SQL ──────►│ silver_customers                 │
 └──────────────────────────┘              └──────────────────────────────────┘
@@ -25,7 +25,7 @@ Airflow (Astro CLI, Docker)                      Databricks
 | Connection `databricks_default` | Type Databricks; host = workspace URL; password = access token; extra = `{"http_path": "/sql/1.0/warehouses/<warehouse-id>"}` |
 | Variable `cdd_job_id` | ID of the `cdd_remediation` job |
 | Provider | `apache-airflow-providers-databricks` (see `requirements.txt`) |
-| Schedule | Weekdays at 06:00 (`0 6 * * 1-5`), `catchup=False`, 1 retry after 5 minutes |
+| Schedule | None: triggered on demand, so the job does not run twice (Databricks schedules it on weekdays at 06:00). 1 retry after 5 minutes |
 
 The access token is stored only in the Airflow connection, never in the DAG or the repo.
 
@@ -33,4 +33,4 @@ The access token is stored only in the Airflow connection, never in the DAG or t
 
 - The SQL checks use `assert_true`, so a failed gate fails the task with a clear message in the task log.
 - The warehouse comes from the connection's `http_path`, because `sql_endpoint_name` is not a templated field.
-- Unpausing a scheduled DAG also creates a run for the latest schedule time; the Databricks job queues overlapping runs.
+- The job checks the silver tables itself, before it builds gold. The two checks here confirm the final result from outside Databricks.
