@@ -11,55 +11,51 @@
 
 # COMMAND ----------
 
-from pyspark.sql import functions as F
-spark.sql("USE workspace.cdd")
-cust = spark.table("silver_customers").filter(~F.col("is_duplicate"))
-
-a = cust.select(F.col("customer_id").alias("from_id"), "address_key")
-b = cust.select(F.col("customer_id").alias("to_id"), "address_key")
-shared_addr = (a.join(b, "address_key").filter("from_id < to_id")
-               .withColumn("link_type", F.lit("shared_address")).withColumnRenamed("address_key", "evidence"))
-
-ind = cust.filter("customer_type = 'Individual'").select(F.col("customer_id").alias("to_id"), F.upper("name").alias("nm"))
-own = (spark.table("silver_beneficial_owners")
-       .select(F.col("customer_id").alias("from_id"), F.upper("owner_name").alias("nm")))
-owner_links = (own.join(ind, "nm").withColumn("link_type", F.lit("owner_is_customer"))
-               .withColumnRenamed("nm", "evidence"))
-
-links = shared_addr.select("from_id", "to_id", "link_type", "evidence") \
-          .unionByName(owner_links.select("from_id", "to_id", "link_type", "evidence"))
-links.write.mode("overwrite").option("overwriteSchema", True).saveAsTable("gold_entity_links")
-display(links.groupBy("link_type").count())
+# MAGIC %pip install networkx --quiet
 
 # COMMAND ----------
 
-ends = links.select(F.col("from_id").alias("customer_id"), "link_type") \
-            .unionByName(links.select(F.col("to_id").alias("customer_id"), "link_type"))
-net = ends.groupBy("customer_id").agg(F.count("*").alias("link_count"),
-                                      F.collect_set("link_type").alias("link_types"))
-net = net.withColumn("link_types", F.concat_ws(", ", "link_types"))
-net.write.mode("overwrite").option("overwriteSchema", True).saveAsTable("gold_network_summary")
-display(net.orderBy(F.desc("link_count")).limit(20))
+import os
+import sys
+
+sys.path.append(os.path.abspath("../src"))          # the tested code in src/cdd
+
+import matplotlib.pyplot as plt
+import networkx as nx
+from matplotlib.lines import Line2D
+from pyspark.sql import functions as F
+
+from cdd import transforms
+
+# The job passes these in (databricks.yml): dev writes to cdd_dev, prod to cdd
+dbutils.widgets.text("catalog", "workspace")
+dbutils.widgets.text("schema", "cdd_dev")
+CATALOG, SCHEMA = dbutils.widgets.get("catalog"), dbutils.widgets.get("schema")
+spark.sql(f"USE {CATALOG}.{SCHEMA}")
+
+
+def save(df, table):
+    df.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(table)
+
+# COMMAND ----------
+
+unique = transforms.unique_customers(spark.table("silver_customers"))
+save(transforms.entity_links(unique, spark.table("silver_beneficial_owners")), "gold_entity_links")
+display(spark.table("gold_entity_links").groupBy("link_type").count())
+
+# COMMAND ----------
+
+save(transforms.network_summary(spark.table("gold_entity_links")), "gold_network_summary")
+display(spark.table("gold_network_summary").orderBy(F.desc("link_count")).limit(20))
 
 # COMMAND ----------
 
 # MAGIC %md ## Network picture
 # MAGIC The 15 most-connected customers and everyone linked to them.
 # MAGIC **Blue** = individual, **red** = company. **Green** line = shared address, **orange** line = owner is also a customer.
-# MAGIC Installing `networkx` restarts Python, so the next cell re-imports what it needs.
 
 # COMMAND ----------
 
-# MAGIC %pip install networkx --quiet
-
-# COMMAND ----------
-
-import networkx as nx
-import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
-from pyspark.sql import functions as F
-
-spark.sql("USE workspace.cdd")
 TOP_N = 15
 
 top_ids = [r.customer_id for r in spark.table("gold_network_summary")
@@ -91,5 +87,5 @@ ax.legend(handles=[
 ax.set_title(f"Entity network: top {TOP_N} most-connected customers ({G.number_of_nodes()} customers, {G.number_of_edges()} links)")
 ax.axis("off")
 plt.tight_layout()
-plt.savefig("/Volumes/workspace/cdd/raw/entity_network.png", dpi=150)   # saved for the GitHub README
+plt.savefig(f"/Volumes/{CATALOG}/{SCHEMA}/raw/entity_network.png", dpi=150)   # saved for the GitHub README
 plt.show()

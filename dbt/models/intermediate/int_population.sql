@@ -22,5 +22,6 @@ select
     risk_rating,
     last_review_date,
     review_due_date,
-    review_due_date < to_date('{{ var("as_of_date") }}') as review_overdue
+    -- no review date counts as overdue: a null here would make the priority score null and the tier 4 - Low
+    coalesce(review_due_date < to_date('{{ var("as_of_date") }}'), true) as review_overdue
 from due

@@ -11,6 +11,11 @@ sync:
     - tests/**
 
 variables:
+  catalog:
+    description: Unity Catalog catalog for every table.
+    default: workspace
+  schema:
+    description: Schema the job reads and writes. Each target sets its own, so dev never touches prod data.
   notification_email:
     description: Who gets an email if the job fails. Set BUNDLE_VAR_notification_email.
 
@@ -29,6 +34,11 @@ resources:
         on_failure:
           - ${var.notification_email}
       max_concurrent_runs: 1
+      parameters:                  # the notebooks read these as widgets
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
       tasks:
         - task_key: ingest_and_clean
           notebook_task:
@@ -55,7 +65,11 @@ targets:
   dev:
     mode: development          # prefixes the job name with [dev ...] and pauses schedules
     default: true
+    variables:
+      schema: cdd_dev
 
   prod:
+    variables:
+      schema: cdd
     workspace:
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/prod

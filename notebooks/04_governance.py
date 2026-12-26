@@ -10,7 +10,11 @@
 
 # COMMAND ----------
 
-spark.sql("USE workspace.cdd")
+# The job passes these in (databricks.yml): dev writes to cdd_dev, prod to cdd
+dbutils.widgets.text("catalog", "workspace")
+dbutils.widgets.text("schema", "cdd_dev")
+CATALOG, SCHEMA = dbutils.widgets.get("catalog"), dbutils.widgets.get("schema")
+spark.sql(f"USE {CATALOG}.{SCHEMA}")
 
 SCHEMA_COMMENT = "CDD remediation lakehouse: simulated banking customer data, bronze -> silver -> gold. Contains PII."
 
@@ -79,7 +83,7 @@ def q(text):
     return "'" + text.replace("'", "\\'") + "'"
 
 
-existing = {r.tableName for r in spark.sql("SHOW TABLES IN workspace.cdd").collect()}
+existing = {r.tableName for r in spark.sql(f"SHOW TABLES IN {CATALOG}.{SCHEMA}").collect()}
 
 # COMMAND ----------
 
@@ -87,7 +91,7 @@ existing = {r.tableName for r in spark.sql("SHOW TABLES IN workspace.cdd").colle
 
 # COMMAND ----------
 
-spark.sql(f"COMMENT ON SCHEMA workspace.cdd IS {q(SCHEMA_COMMENT)}")
+spark.sql(f"COMMENT ON SCHEMA {CATALOG}.{SCHEMA} IS {q(SCHEMA_COMMENT)}")
 
 applied = {"table_comments": 0, "table_tags": 0, "column_comments": 0, "pii_tags": 0}
 for table, (layer, has_pii, desc) in TABLES.items():
@@ -135,9 +139,9 @@ FROM gold_customer_review_priority
 
 # COMMAND ----------
 
-display(spark.sql("""
+display(spark.sql(f"""
 SELECT table_name, column_name, tag_value AS pii_type
-FROM workspace.information_schema.column_tags
-WHERE schema_name = 'cdd' AND tag_name = 'pii'
+FROM {CATALOG}.information_schema.column_tags
+WHERE schema_name = '{SCHEMA}' AND tag_name = 'pii'
 ORDER BY table_name, column_name
 """))

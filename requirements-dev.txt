@@ -2,3 +2,4 @@ pytest
 ruff
 pandas
 numpy
+pyspark==4.0.1
