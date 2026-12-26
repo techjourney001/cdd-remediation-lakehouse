@@ -20,12 +20,15 @@ SCHEMA_COMMENT = "CDD remediation lakehouse: simulated banking customer data, br
 
 TABLES = {
     # table: (layer, contains_pii, description)
-    "bronze_customers": ("bronze", True, "Raw customer extract loaded as-is from customers.csv, plus load metadata."),
-    "bronze_beneficial_owners": ("bronze", True, "Raw beneficial owners of company customers, from beneficial_owners.csv."),
-    "bronze_transactions": ("bronze", False, "Raw transactions from transactions.csv."),
+    "bronze_customers": ("bronze", True, "Raw customer extracts loaded as-is, plus the source file, extract date and load time."),
+    "bronze_beneficial_owners": ("bronze", True, "Raw beneficial owners of company customers."),
+    "bronze_transactions": ("bronze", False, "Raw transactions."),
     "silver_customers": ("silver", True,
                          "Cleaned customers: blanks to nulls, typed dates, standardised address and postcode, "
                          "duplicate flag (is_duplicate) with the kept record id."),
+    "silver_customers_history": ("silver", True,
+                                 "Every version of each customer (SCD type 2): valid_from, valid_to and is_current."),
+    "silver_loaded_files": ("silver", False, "Files already loaded into the silver tables, with the time."),
     "silver_beneficial_owners": ("silver", True, "Beneficial owners with ownership_pct as an integer."),
     "silver_transactions": ("silver", False, "Transactions with typed dates and amounts in GBP."),
     "gold_population": ("gold", True,
@@ -52,6 +55,8 @@ PII_COLUMNS = {
     "silver_customers": {"name": "name", "date_of_birth": "date_of_birth", "address_line1": "address",
                          "town": "address", "postcode": "address", "address_std": "address",
                          "postcode_std": "address", "address_key": "address"},
+    "silver_customers_history": {"name": "name", "date_of_birth": "date_of_birth", "address_line1": "address",
+                                 "town": "address", "postcode": "address"},
     "silver_beneficial_owners": {"owner_name": "name"},
     "gold_population": {"name": "name", "date_of_birth": "date_of_birth", "address_line1": "address",
                         "town": "address", "postcode": "address", "address_std": "address",
@@ -67,6 +72,11 @@ COLUMN_COMMENTS = {
         "last_review_date": "Date of the last CDD review.",
         "is_duplicate": "True if this record duplicates an earlier record (same type, name, DOB/reg no and address).",
         "kept_customer_id": "The customer_id kept when duplicates are removed.",
+    },
+    "silver_customers_history": {
+        "valid_from": "Date of the extract that brought this version.",
+        "valid_to": "Date the next version starts; null for the current version.",
+        "is_current": "True for the latest version of the customer.",
     },
     "gold_customer_review_priority": {
         "priority_score": "Sum of explainable points: risk rating, overdue review, MDR gaps, transaction flags.",

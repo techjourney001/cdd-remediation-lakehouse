@@ -2,7 +2,7 @@
 Airflow DAG: CDD remediation pipeline on Databricks.
 
 Flow:
-  run_cdd_job        -> triggers the Databricks Job "cdd_remediation" (notebooks 01 -> 02 -> 03)
+  run_cdd_job        -> triggers the Databricks Job "cdd_remediation" (notebooks 01 -> 01b -> 02 -> 03 -> 04)
   check_output_rows  -> data quality gate: the gold review queue must not be empty
   check_duplicates   -> data quality gate: duplicate rate must stay below a threshold
 
@@ -28,7 +28,7 @@ with DAG(
     dag_id="cdd_remediation",
     description="CDD remediation: bronze -> silver -> gold on Databricks, then data quality checks",
     start_date=datetime(2026, 12, 1),
-    schedule="0 6 * * 1-5",          # weekdays at 06:00
+    schedule=None,                   # run on demand: the Databricks job has its own weekday schedule
     catchup=False,
     default_args=default_args,
     tags=["cdd", "databricks", "portfolio"],

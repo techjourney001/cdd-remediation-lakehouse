@@ -46,12 +46,13 @@ flowchart LR
 
     subgraph LAKEHOUSE["Databricks Lakehouse · Delta tables"]
         direction LR
-        BR["Bronze<br/>raw, all text,<br/>audit columns"] --> SI["Silver<br/>typed · blanks → NULL<br/>addresses standardised<br/>duplicates linked"]
-        SI --> POP["Population<br/>overdue reviews"]
-        SI --> DQ["Data quality<br/>completeness"]
-        SI --> MDR["MDR gaps<br/>per customer"]
-        SI --> TXN["Transaction flags<br/>structuring · high-risk · large"]
-        SI --> NET["Entity links<br/>shared address ·<br/>owner is customer"]
+        BR["Bronze<br/>Auto Loader: new files only<br/>raw, all text, audit columns"] -->|MERGE| SI["Silver<br/>typed · customer history<br/>addresses standardised<br/>duplicates linked"]
+        SI --> QG{"Quality gate<br/>stops the job if<br/>a rule fails"}
+        QG --> POP["Population<br/>overdue reviews"]
+        QG --> DQ["Data quality<br/>completeness"]
+        QG --> MDR["MDR gaps<br/>per customer"]
+        QG --> TXN["Transaction flags<br/>structuring · high-risk · large"]
+        QG --> NET["Entity links<br/>shared address ·<br/>owner is customer"]
         POP & DQ & MDR & TXN --> GOLD["Gold<br/>review priority queue"]
         SI --> DBT["dbt (SQL)<br/>staging → intermediate → marts<br/>19 tests"]
         DBT -.->|parity test| GOLD
@@ -60,7 +61,7 @@ flowchart LR
     VOL --> BR
     GOLD --> DASH["Databricks dashboard"]
     NET --> GRAPH["Network graph"]
-    AF["Airflow DAG<br/>schedule + quality gates"] -.->|triggers job| BR
+    AF["Airflow DAG<br/>on demand + final checks"] -.->|triggers job| BR
 ```
 
 ---
@@ -71,13 +72,14 @@ flowchart LR
 |---|---|---|
 | Data generation | Python (standard library) | Realistic fake data with deliberate problems: duplicates, missing fields, messy addresses, suspicious payments |
 | Storage | Unity Catalog volume, Delta Lake | Raw files and versioned tables in a governed catalog |
-| Processing | PySpark on Databricks serverless | Bronze → silver → gold transformations |
+| Ingestion | Auto Loader, checkpoints | Reads only the new files, each one once |
+| Processing | PySpark on Databricks serverless | Bronze → silver → gold transformations, `MERGE` with customer history (SCD type 2) |
 | Analysis | Spark SQL, window functions | Overdue reviews, MDR gaps, 7-day rolling structuring detection |
 | Transformation & testing | dbt (dbt-databricks) | Gold layer rebuilt as SQL models with 19 tests, including a parity test against the PySpark results |
 | Entity resolution | PySpark, NetworkX, Matplotlib | Simplified entity-resolution network of linked customers |
 | Reporting | Databricks AI/BI dashboard | Review queue, data quality and risk flags |
-| Orchestration | Apache Airflow (Astro CLI) | Scheduled run + data quality gates |
-| Testing | pytest, Ruff | 48 tests: business rules, data generator and the Spark transformations on a local Spark session; linting |
+| Orchestration | Apache Airflow (Astro CLI) | On-demand run of the job + two checks on the final result |
+| Testing | pytest, Ruff | 53 tests: business rules, data generator, Spark transformations and incremental loading on local Delta tables; linting |
 | CI | GitHub Actions | Lint, compile, unit and Spark tests, and `dbt parse` on every pull request and push to `main` |
 | Tooling | Databricks CLI, Git, GitHub | Upload, import, export, version control, pull requests |
 
@@ -145,7 +147,7 @@ Every pull request runs the **CI** workflow ([`.github/workflows/ci.yml`](.githu
 
 | Job | Checks |
 |---|---|
-| **Lint and unit tests** | `ruff check` · notebooks and Airflow DAG compile · **48 pytest tests**, 13 of them on Spark · recorded results recalculated in pandas |
+| **Lint and unit tests** | `ruff check` · notebooks and Airflow DAG compile · **53 pytest tests**, 18 of them on Spark · recorded results recalculated in pandas |
 | **dbt parse** | The dbt project parses: models, sources, refs and tests are valid |
 
 The unit tests cover the business rules in [`src/cdd/rules.py`](src/cdd/rules.py) – address standardisation, overdue reviews
@@ -156,6 +158,11 @@ The Spark tests cover [`src/cdd/transforms.py`](src/cdd/transforms.py), the modu
 the code that runs in Databricks. They check edge cases against the business rules (for example four payments in seven days
 versus eight, and every combination of priority points), then run the whole pipeline on the project's data and compare it
 with [`EXPECTED_RESULTS.md`](EXPECTED_RESULTS.md). They need Java 17 and are skipped on a PC without it, but never in CI.
+
+The incremental loading tests ([`tests/test_incremental.py`](tests/test_incremental.py)) use real Delta tables: they load two
+extracts, repeat a run that stopped halfway, resend old records and reload everything, and check that no row is lost or
+repeated. Auto Loader only runs in Databricks, so the tests use Spark's own file stream in its place. On Windows these tests
+are skipped; CI runs them on Linux.
 
 ```
 pip install -r requirements-dev.txt
@@ -179,7 +186,7 @@ A pull request can only be merged with confidence when both jobs are green.
 
 After CI passes on `main`, the **CD** workflow ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)) deploys the job to
 **prod** with Databricks Asset Bundles. The job is defined as code in [`databricks.yml`](databricks.yml):
-four notebook tasks (`ingest_and_clean` → `cdd_analysis` → `entity_links` → `governance`) on serverless compute, scheduled at 06:00
+five notebook tasks (`ingest_and_clean` → `quality_gate` → `cdd_analysis` → `entity_links` → `governance`) on serverless compute, scheduled at 06:00
 London time on weekdays, with an email alert on failure.
 
 ```
@@ -206,8 +213,8 @@ The Databricks host, token and alert email are stored as GitHub repository secre
 
 ## Orchestration with Airflow
 
-Airflow (run locally with the Astro CLI and Docker) triggers the Databricks prod job, waits for it to finish, then runs two
-SQL data quality gates on the results: [`airflow/dags/cdd_remediation_dag.py`](airflow/dags/cdd_remediation_dag.py).
+Databricks runs the job on its own weekday schedule. Airflow (run locally with the Astro CLI and Docker) starts it on demand, waits for it to finish, then runs two
+SQL checks on the results: [`airflow/dags/cdd_remediation_dag.py`](airflow/dags/cdd_remediation_dag.py).
 
 ```
 run_cdd_job (DatabricksRunNowOperator) ──► check_output_rows  (review queue is not empty)
@@ -224,11 +231,11 @@ Setup steps are in [airflow/README.md](airflow/README.md).
 ## Governance (Unity Catalog)
 
 The last job task, [`notebooks/04_governance.py`](notebooks/04_governance.py), applies governance metadata after every run.
-The pipeline overwrites its tables on each run, so governance is part of the job (governance as code) rather than set by hand.
+The pipeline rebuilds its gold tables on each run, so governance is part of the job (governance as code) rather than set by hand.
 
 | What | Where |
 |---|---|
-| **Descriptions** | The schema, all 13 tables and the key columns (scoring rules, duplicate flag, priority tiers) |
+| **Descriptions** | The schema, all 15 tables and the key columns (scoring rules, duplicate flag, priority tiers) |
 | **Table tags** | `layer` (bronze / silver / gold), `domain = cdd`, `contains_pii` |
 | **PII column tags** | `pii = name / date_of_birth / address` on every personal-data column, in bronze, silver and gold |
 | **Masked view** | `gold_review_queue_masked`: customer names show as `*** masked ***` unless the reader is in the `cdd_analysts` group |
@@ -241,6 +248,31 @@ A final query in the notebook lists every column tagged as PII from `information
 ![Lineage](evidence/uc-lineage.png)
 
 ![Masked view](evidence/masked-view.png)
+
+---
+
+## Incremental loading
+
+Each run processes only the files that arrived since the last one.
+
+| Step | How |
+|---|---|
+| **New files** | Auto Loader appends them to bronze. A checkpoint remembers the files already read. |
+| **Customers** | `MERGE` into `silver_customers_history` (SCD type 2). A changed customer closes the old version (`valid_to`) and adds a new one, so the bank can see what it knew on any date. `silver_customers` is the current version. |
+| **Transactions** | `MERGE` on `transaction_id`: a payment sent twice is stored once. |
+| **Beneficial owners** | The list in each company's latest extract. Names cannot be a merge key: one company here has two owners with the same name. |
+| **After a failure** | A file is marked as loaded only after its merge, so the next run repeats it safely. |
+| **Quality gate** | Nine rules on the silver tables, such as repeated ids, unknown risk ratings and payments of unknown customers. If one fails, the job stops and gold keeps the last good results. |
+
+Gold is still rebuilt in full from silver on each run: with 3,000 customers this is simple and quick. The reporting date is fixed
+at 31 December 2024, so the results above can be reproduced.
+
+**Try it in dev:** run the job with the three files in `data/`, then upload the files in `data/updates/` and run it again.
+
+| After | Customers | Customer versions | Transactions |
+|---|---|---|---|
+| First extract | 3,065 | 3,065 | 41,750 |
+| Second extract: 25 customers changed, 10 new, 15 unchanged; 200 new payments, 50 repeated | 3,075 | 3,100 | 41,950 |
 
 ---
 
@@ -264,40 +296,23 @@ A final query in the notebook lists every column tagged as PII from `information
 ```
 cdd-remediation-lakehouse/
 ├── data_generators/        # Python scripts that create the simulated data
-├── data/                   # Generated CSV files
+├── data/                   # Generated CSV files (updates/: a second extract)
 ├── notebooks/
-│   ├── 01_ingest_and_clean.py   # bronze → silver
+│   ├── 01_ingest_and_clean.py   # new files → bronze → silver
+│   ├── 01b_quality_gate.py      # silver checks before gold
 │   ├── 02_cdd_analysis.py       # four analyses → gold
 │   ├── 03_entity_links.py       # entity-resolution network + graph
 │   └── 04_governance.py         # Unity Catalog descriptions, PII tags, masked view
 ├── dbt/                    # Gold layer as dbt models + tests (staging → intermediate → marts)
 ├── src/cdd/
 │   ├── rules.py            # Business rules as plain Python
-│   └── transforms.py       # Spark transformations the notebooks call
-├── tests/                  # pytest: rules, data generator, Spark transformations
+│   ├── transforms.py       # Spark transformations the notebooks call
+│   ├── incremental.py      # New files, MERGE and customer history
+│   └── quality.py          # Quality gate rules
+├── tests/                  # pytest: rules, data generator, Spark, incremental loading
 ├── .github/workflows/      # CI: lint, compile, tests, dbt parse
 ├── airflow/                # DAG: trigger Databricks job + data quality gates
 ├── evidence/               # Screenshots of real runs
-├── docs/LESSONS_LEARNED.md # Problems hit and how they were fixed
 ├── validation/             # Independent pandas check of the results
 └── dashboard_queries.sql   # Dashboard datasets
 ```
-
----
-
-## Next steps
-
-- **Power BI** report on the gold tables through the SQL warehouse
-- **AI agent** that drafts a case note for each urgent customer
-
----
-
-## Lessons learned
-
-Real problems hit while building this project, and how they were fixed: [docs/LESSONS_LEARNED.md](docs/LESSONS_LEARNED.md)
-
----
-
-## About
-
-I'm **Di Zhang**, a data and AI engineer with nearly 10 years of experience. I built this project to show how a CDD remediation pipeline can work end to end on a modern lakehouse stack, using only synthetic data.

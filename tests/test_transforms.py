@@ -4,12 +4,11 @@ Tests of the Spark transformations the notebooks run (src/cdd/transforms.py).
 Small hand-made tables check the edge cases, mostly against the reference rules in cdd.rules.
 The last test runs the whole pipeline on the data in data/ and compares it with EXPECTED_RESULTS.md.
 """
-import json
 from datetime import date, timedelta
 from itertools import product
 
 import pytest
-from conftest import ROOT
+from conftest import ROOT, table
 from pyspark.sql import functions as F
 from validate_results import recorded
 
@@ -22,14 +21,6 @@ CUSTOMER = {"customer_type": "Individual", "name": "Ann Lee", "date_of_birth": "
             "last_review_date": "2024-01-31"}
 
 
-def table(spark, rows, schema):
-    """A small DataFrame. Passed as JSON because Spark starts a slow Python process to read Python rows on Windows."""
-    columns = [column.split()[0] for column in schema.split(", ")]
-    text = json.dumps([dict(zip(columns, row, strict=True)) for row in rows], default=str)
-    parsed = F.from_json(F.lit(text), f"array<struct<{schema}>>", {"mode": "FAILFAST"})
-    return spark.range(1).select(F.inline(parsed))
-
-
 def bronze_customers(spark, *changes):
     """One text row per dict of changes to CUSTOMER, numbered C1, C2, ..."""
     rows = [{**CUSTOMER, "customer_id": f"C{i}", **change} for i, change in enumerate(changes, 1)]
@@ -38,7 +29,7 @@ def bronze_customers(spark, *changes):
 
 
 def silver_customers(spark, *changes):
-    return transforms.clean_customers(bronze_customers(spark, *changes))
+    return transforms.link_duplicates(transforms.type_customers(bronze_customers(spark, *changes)))
 
 
 def owners_table(spark, *rows):
@@ -232,8 +223,9 @@ def pipeline(spark):
     def bronze(name):
         return spark.read.option("header", True).csv((ROOT / "data" / f"{name}.csv").as_posix())
 
-    t = {"customers": transforms.clean_customers(bronze("customers")).cache()}
-    owners = transforms.clean_beneficial_owners(bronze("beneficial_owners")).cache()
+    t = {"customers": transforms.link_duplicates(transforms.type_customers(bronze("customers"))).cache()}
+    owners = transforms.clean_beneficial_owners(
+        bronze("beneficial_owners").withColumn("_extract_date", F.lit(rules.AS_OF))).cache()
     unique = transforms.unique_customers(t["customers"])
     t["quality"] = transforms.data_quality(t["customers"])
     t["population"] = transforms.population(unique).cache()

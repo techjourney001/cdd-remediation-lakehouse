@@ -31,8 +31,8 @@ def rand_date(r, start, end):
     return start + timedelta(days=r.randint(0, (end - start).days))
 
 def write_csv(name, header, rows):
-    os.makedirs(OUT, exist_ok=True)
     fp = os.path.join(OUT, name)
+    os.makedirs(os.path.dirname(fp), exist_ok=True)
     with open(fp, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f); w.writerow(header); w.writerows(rows)
     print(f"  wrote {fp} ({len(rows)} rows)")
