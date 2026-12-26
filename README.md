@@ -207,7 +207,7 @@ The Databricks host, token and alert email are stored as GitHub repository secre
 
 ![CD deploy to prod](evidence/cd-prod-deploy.png)
 
-![Prod job in Databricks](evidence/prod-job.png)
+![Prod job run in Databricks: five tasks, all succeeded](evidence/prod-job.png)
 
 ---
 
@@ -273,6 +273,11 @@ at 31 December 2024, so the results above can be reproduced.
 |---|---|---|---|
 | First extract | 3,065 | 3,065 | 41,750 |
 | Second extract: 25 customers changed, 10 new, 15 unchanged; 200 new payments, 50 repeated | 3,075 | 3,100 | 41,950 |
+
+Two customers in `silver_customers_history` after the second extract: `CUS-000079` moved from Low to High risk, and `CUS-000158`
+had a new review. The old versions stay, with the dates they were valid.
+
+![Customer history in Databricks](evidence/customer-history.png)
 
 ---
 
