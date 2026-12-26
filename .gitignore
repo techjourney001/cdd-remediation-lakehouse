@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# dbt and Databricks
+logs/
+dbt/target/
+dbt/dbt_packages/
+.databricks/
+
+# Local settings and secrets
+.env
+profiles.yml
+.vscode/

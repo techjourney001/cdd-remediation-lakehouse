@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: mart_customer_review_priority
+    description: >
+      The remediation team's review queue: one row per unique customer, with an explainable
+      priority score built from risk rating, overdue review, MDR gaps and transaction flags.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+      - name: risk_rating
+        tests:
+          - accepted_values:
+              values: ["High", "Medium", "Low"]
+      - name: priority_tier
+        description: Urgent (score 7+), High (4–6), Standard (2–3), Low (0–1).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["1 - Urgent", "2 - High", "3 - Standard", "4 - Low"]
+      - name: mdr_gap_count
+        tests: [not_null]
+
+  - name: mart_dq_summary
+    description: Data quality checks on customer records.
+    columns:
+      - name: dq_check
+        tests: [unique, not_null]

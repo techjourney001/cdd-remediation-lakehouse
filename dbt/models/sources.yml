@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: cdd
+    description: Silver tables built by the PySpark notebooks (01_ingest_and_clean).
+    database: workspace
+    schema: cdd
+    tables:
+      - name: silver_customers
+        description: Typed customers with standardised addresses and duplicate flags.
+      - name: silver_beneficial_owners
+        description: Beneficial owners of company customers.
+      - name: silver_transactions
+        description: Typed customer transactions.
+      - name: gold_customer_review_priority
+        description: Review queue built by the PySpark notebook. Used only for the parity test.

@@ -1,0 +1,61 @@
+# Databricks Asset Bundle: the CDD remediation job defined as code.
+# Deploy:  databricks bundle deploy -t dev     Run:  databricks bundle run cdd_remediation -t dev
+bundle:
+  name: cdd_remediation_lakehouse
+
+sync:
+  exclude:                     # only code needs to go to the workspace
+    - data/**
+    - evidence/**
+    - data_generators/**
+    - tests/**
+
+variables:
+  notification_email:
+    description: Who gets an email if the job fails. Set BUNDLE_VAR_notification_email.
+
+resources:
+  jobs:
+    cdd_remediation:
+      name: cdd_remediation
+      description: >
+        CDD remediation pipeline: bronze -> silver (01), four analyses and review queue (02),
+        entity network (03), Unity Catalog descriptions, PII tags and masked view (04). Runs on serverless compute.
+      schedule:
+        quartz_cron_expression: "0 0 6 ? * MON-FRI"   # weekdays 06:00
+        timezone_id: Europe/London
+        pause_status: UNPAUSED                        # dev mode pauses it automatically
+      email_notifications:
+        on_failure:
+          - ${var.notification_email}
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: ingest_and_clean
+          notebook_task:
+            notebook_path: ./notebooks/01_ingest_and_clean.py
+        - task_key: cdd_analysis
+          depends_on:
+            - task_key: ingest_and_clean
+          notebook_task:
+            notebook_path: ./notebooks/02_cdd_analysis.py
+        - task_key: entity_links
+          depends_on:
+            - task_key: cdd_analysis
+          notebook_task:
+            notebook_path: ./notebooks/03_entity_links.py
+        - task_key: governance
+          depends_on:
+            - task_key: entity_links
+          notebook_task:
+            notebook_path: ./notebooks/04_governance.py
+      tags:
+        project: cdd-remediation-lakehouse
+
+targets:
+  dev:
+    mode: development          # prefixes the job name with [dev ...] and pauses schedules
+    default: true
+
+  prod:
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/prod
