@@ -28,8 +28,7 @@ resources:
         entity network (03), Unity Catalog descriptions, PII tags and masked view (04). Runs on serverless compute.
       schedule:
         quartz_cron_expression: "0 0 6 ? * MON-FRI"   # weekdays 06:00, the only schedule (Airflow runs on demand)
-        timezone_id: Europe/London
-        pause_status: UNPAUSED                        # dev mode pauses it automatically
+        timezone_id: Europe/London                   # active in prod; dev mode pauses it (do not set pause_status here)
       email_notifications:
         on_failure:
           - ${var.notification_email}
