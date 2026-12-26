@@ -48,7 +48,7 @@ def calculate() -> dict[str, int]:
 
     # Reviews: due 12, 24 or 36 months after the last review
     reviewed = pd.to_datetime(unique["last_review_date"])
-    overdue = pd.Series(False, index=unique.index)
+    overdue = reviewed.isna()          # no review date counts as overdue
     for rating, months in {"High": 12, "Medium": 24, "Low": 36}.items():
         overdue |= unique["risk_rating"].eq(rating) & (reviewed + pd.DateOffset(months=months) < AS_OF)
 

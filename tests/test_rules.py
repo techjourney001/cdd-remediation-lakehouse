@@ -53,6 +53,10 @@ def test_review_overdue(last, rating, expected):
     assert review_overdue(last, rating) is expected
 
 
+def test_missing_review_date_is_overdue():
+    assert review_overdue(None, "Low")
+
+
 # ---------- MDR ----------
 
 def test_complete_individual_has_no_gaps():

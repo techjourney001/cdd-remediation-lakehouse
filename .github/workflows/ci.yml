@@ -14,13 +14,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-java@v4       # Spark runs on Java
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Lint (ruff)
         run: ruff check .
       - name: Notebooks and DAG compile
         run: python -m py_compile notebooks/*.py airflow/dags/*.py validation/*.py
-      - name: Unit tests (pytest)
+      - name: Unit and Spark tests (pytest)
         run: pytest -v
       - name: Check the recorded results
         run: python validation/validate_results.py

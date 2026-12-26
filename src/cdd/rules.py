@@ -1,9 +1,9 @@
 """
 CDD business rules as plain, unit-tested Python.
 
-These are the reference definitions of the rules. The Spark notebooks and the dbt models
-implement the same rules at scale; the dbt parity test and validation/validate_results.py
-check that the implementations agree.
+These are the reference definitions of the rules. transforms.py (Spark) and the dbt models
+implement the same rules at scale; tests/test_transforms.py, the dbt parity test and
+validation/validate_results.py check that the implementations agree.
 """
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ AS_OF = date(2024, 12, 31)
 REVIEW_MONTHS = {"High": 12, "Medium": 24, "Low": 36}
 HIGH_RISK_COUNTRIES = {"Country A", "Country B", "Country C"}   # placeholders in the simulated data
 
-STRUCTURING_MIN, STRUCTURING_MAX = 9000.0, 10000.0             # £9,000 to £9,999.99
+STRUCTURING_MIN, STRUCTURING_MAX = 9000, 10000                 # £9,000 to £9,999.99
 STRUCTURING_COUNT, STRUCTURING_WINDOW_DAYS = 4, 7
-LARGE_MIN_GBP, LARGE_MULTIPLE = 10000.0, 5.0
+LARGE_MIN_GBP, LARGE_MULTIPLE = 10000, 5
 
 
 # ---------- Cleaning ----------
@@ -51,8 +51,13 @@ def add_months(d: date, months: int) -> date:
     raise ValueError(d)
 
 
-def review_overdue(last_review: date, risk_rating: str, as_of: date = AS_OF) -> bool:
-    """A review is overdue if last review + the risk-based cycle is before the as-of date."""
+def review_overdue(last_review: date | None, risk_rating: str, as_of: date = AS_OF) -> bool:
+    """A review is overdue if last review + the risk-based cycle is before the as-of date.
+
+    A customer with no review date has no evidence of a review, so it counts as overdue.
+    """
+    if last_review is None:
+        return True
     return add_months(last_review, REVIEW_MONTHS.get(risk_rating, 36)) < as_of
 
 

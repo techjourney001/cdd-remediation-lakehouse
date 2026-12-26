@@ -77,8 +77,8 @@ flowchart LR
 | Entity resolution | PySpark, NetworkX, Matplotlib | Simplified entity-resolution network of linked customers |
 | Reporting | Databricks AI/BI dashboard | Review queue, data quality and risk flags |
 | Orchestration | Apache Airflow (Astro CLI) | Scheduled run + data quality gates |
-| Testing | pytest, Ruff | 34 unit tests for the business rules and data generator; linting |
-| CI | GitHub Actions | Lint, compile, unit tests and `dbt parse` on every pull request and push to `main` |
+| Testing | pytest, Ruff | 48 tests: business rules, data generator and the Spark transformations on a local Spark session; linting |
+| CI | GitHub Actions | Lint, compile, unit and Spark tests, and `dbt parse` on every pull request and push to `main` |
 | Tooling | Databricks CLI, Git, GitHub | Upload, import, export, version control, pull requests |
 
 ---
@@ -145,18 +145,29 @@ Every pull request runs the **CI** workflow ([`.github/workflows/ci.yml`](.githu
 
 | Job | Checks |
 |---|---|
-| **Lint and unit tests** | `ruff check` · notebooks and Airflow DAG compile · **34 pytest unit tests** · recorded results recalculated in pandas |
+| **Lint and unit tests** | `ruff check` · notebooks and Airflow DAG compile · **48 pytest tests**, 13 of them on Spark · recorded results recalculated in pandas |
 | **dbt parse** | The dbt project parses: models, sources, refs and tests are valid |
 
 The unit tests cover the business rules in [`src/cdd/rules.py`](src/cdd/rules.py) – address standardisation, overdue reviews
 (including month-end dates), MDR gaps, the 7-day structuring window, large payments and the priority tier boundaries –
 plus checks that the simulated data is reproducible and contains the problems the pipeline must catch.
+
+The Spark tests cover [`src/cdd/transforms.py`](src/cdd/transforms.py), the module the notebooks import, so the tested code is
+the code that runs in Databricks. They check edge cases against the business rules (for example four payments in seven days
+versus eight, and every combination of priority points), then run the whole pipeline on the project's data and compare it
+with [`EXPECTED_RESULTS.md`](EXPECTED_RESULTS.md). They need Java 17 and are skipped on a PC without it, but never in CI.
+
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
 A pull request can only be merged with confidence when both jobs are green.
 
 ![CI checks](evidence/ci_checks.png)
 
 <details>
-<summary>pytest output</summary>
+<summary>pytest output (the 34 business rule and data generator tests)</summary>
 
 ![pytest](evidence/pytest.png)
 
@@ -175,10 +186,15 @@ London time on weekdays, with an email alert on failure.
 pull request → CI (lint, tests, dbt parse) → merge to main → CI on main → CD: bundle validate + deploy -t prod
 ```
 
-| Target | How it is deployed | Job name in Databricks |
-|---|---|---|
-| `dev` | `databricks bundle deploy -t dev` from my PC | `[dev …] cdd_remediation` (development mode adds the prefix) |
-| `prod` | GitHub Actions, automatically after CI on `main` | `cdd_remediation` |
+| Target | How it is deployed | Job name in Databricks | Schema |
+|---|---|---|---|
+| `dev` | `databricks bundle deploy -t dev` from my PC | `[dev …] cdd_remediation` (development mode adds the prefix) | `workspace.cdd_dev` |
+| `prod` | GitHub Actions, automatically after CI on `main` | `cdd_remediation` | `workspace.cdd` |
+
+Each target has its own schema, tables and raw files, so a dev run never changes prod data. The bundle passes `catalog` and
+`schema` to the notebooks as job parameters; a notebook opened by hand uses `cdd_dev`. Before the first dev run, create the
+schema and volume by running the first code cell of `01_ingest_and_clean`, then upload the three CSV files to
+`/Volumes/workspace/cdd_dev/raw`.
 
 The Databricks host, token and alert email are stored as GitHub repository secrets, never in the code.
 
@@ -212,7 +228,7 @@ The pipeline overwrites its tables on each run, so governance is part of the job
 
 | What | Where |
 |---|---|
-| **Descriptions** | The `cdd` schema, all 13 tables and the key columns (scoring rules, duplicate flag, priority tiers) |
+| **Descriptions** | The schema, all 13 tables and the key columns (scoring rules, duplicate flag, priority tiers) |
 | **Table tags** | `layer` (bronze / silver / gold), `domain = cdd`, `contains_pii` |
 | **PII column tags** | `pii = name / date_of_birth / address` on every personal-data column, in bronze, silver and gold |
 | **Masked view** | `gold_review_queue_masked`: customer names show as `*** masked ***` unless the reader is in the `cdd_analysts` group |
@@ -232,7 +248,7 @@ A final query in the notebook lists every column tagged as PII from `information
 
 | Analysis | Logic |
 |---|---|
-| **Population** | Review due date = last review + 12 / 24 / 36 months for High / Medium / Low risk. Overdue if the due date is before 31 Dec 2024. |
+| **Population** | Review due date = last review + 12 / 24 / 36 months for High / Medium / Low risk. Overdue if the due date is before 31 Dec 2024, or if there is no review date. |
 | **Data quality** | Completeness of date of birth, company registration number and postcode; duplicate customer records. |
 | **MDR** | Individuals need name, date of birth, address and postcode. Companies need name, registration number, address, postcode and at least one beneficial owner. |
 | **Structuring** | 4+ incoming payments between £9,000 and £9,999.99 within any 7-day window (Spark window with `rangeBetween`). |
@@ -255,8 +271,10 @@ cdd-remediation-lakehouse/
 │   ├── 03_entity_links.py       # entity-resolution network + graph
 │   └── 04_governance.py         # Unity Catalog descriptions, PII tags, masked view
 ├── dbt/                    # Gold layer as dbt models + tests (staging → intermediate → marts)
-├── src/cdd/rules.py        # Business rules as plain Python (unit-tested)
-├── tests/                  # pytest unit tests
+├── src/cdd/
+│   ├── rules.py            # Business rules as plain Python
+│   └── transforms.py       # Spark transformations the notebooks call
+├── tests/                  # pytest: rules, data generator, Spark transformations
 ├── .github/workflows/      # CI: lint, compile, tests, dbt parse
 ├── airflow/                # DAG: trigger Databricks job + data quality gates
 ├── evidence/               # Screenshots of real runs
