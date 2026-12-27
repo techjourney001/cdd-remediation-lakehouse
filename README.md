@@ -54,29 +54,7 @@ This project answers all three and combines them into one **explainable priority
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    GEN["Python data generator<br/>simulated customers,<br/>owners, transactions"] -->|CSV upload<br/>Databricks CLI| VOL[("Unity Catalog volume<br/>/Volumes/workspace/cdd/raw")]
-
-    subgraph LAKEHOUSE["Databricks Lakehouse · Delta tables"]
-        direction LR
-        BR["Bronze<br/>Auto Loader: new files only<br/>raw, all text, audit columns"] -->|MERGE| SI["Silver<br/>typed · customer history<br/>addresses standardised<br/>duplicates linked"]
-        SI --> QG{"Quality gate<br/>stops the job if<br/>a rule fails"}
-        QG --> POP["Population<br/>overdue reviews"]
-        QG --> DQ["Data quality<br/>completeness"]
-        QG --> MDR["MDR gaps<br/>per customer"]
-        QG --> TXN["Transaction flags<br/>structuring · high-risk · large"]
-        QG --> NET["Entity links<br/>shared address ·<br/>owner is customer"]
-        POP & DQ & MDR & TXN --> GOLD["Gold<br/>review priority queue"]
-        SI --> DBT["dbt (SQL)<br/>staging → intermediate → marts<br/>19 tests"]
-        DBT -.->|parity test| GOLD
-    end
-
-    VOL --> BR
-    GOLD --> DASH["Databricks dashboard"]
-    NET --> GRAPH["Network graph"]
-    AF["Airflow DAG<br/>on demand + final checks"] -.->|triggers job| BR
-```
+![Architecture: files are loaded to bronze, merged into silver, checked by a quality gate and turned into a gold review queue](docs/diagrams/architecture.png)
 
 ---
 
@@ -334,19 +312,7 @@ Platform details are kept at the edges, so one layer can change without rewritin
 - the catalog, schema, folders and file source are passed in as parameters
 - the job is defined as code, and any scheduler can start it through an API
 
-```mermaid
-flowchart LR
-    ST["<b>File storage</b><br/>Managed volume<br/>⇄ S3 · Azure Data Lake<br/>Google Cloud Storage"]:::design --> IN
-    IN["<b>Ingestion</b><br/>Auto Loader<br/>⇄ Spark file stream"]:::verified --> CORE
-    OR["<b>Orchestration</b><br/>Databricks schedule<br/>⇄ Airflow · Dagster<br/>Azure Data Factory"]:::verified --> CORE
-    CORE["<b>src/cdd</b><br/>business rules,<br/>quality checks,<br/>transformations<br/><i>stays the same</i>"]:::core
-    CORE --> CO["<b>Compute</b><br/>Databricks serverless<br/>⇄ open-source Spark<br/>EMR · Dataproc"]:::verified
-    CORE --> GO["<b>Gold models</b><br/>PySpark and dbt<br/>⇄ Snowflake · BigQuery"]:::design
-    CORE --> GV["<b>Governance</b><br/>Unity Catalog<br/>⇄ AWS Lake Formation<br/>Microsoft Purview"]:::design
-    classDef core fill:#1f4e79,stroke:#1f4e79,color:#ffffff
-    classDef verified fill:#d9f2e3,stroke:#1a7f37,stroke-width:2px,color:#10331c
-    classDef design fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 4,color:#1f2937
-```
+![The business rules in src/cdd stay the same; storage, ingestion, orchestration, compute, gold models and governance can be switched](docs/diagrams/swap-a-platform.png)
 
 Blue: stays the same. Green: verified, at least one of the options has been run. Grey, dashed: by design, not run yet.
 
