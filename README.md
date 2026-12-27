@@ -191,14 +191,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-![CI checks](evidence/ci_checks.png)
-
-<details>
-<summary>pytest output (the 34 business rule and data generator tests)</summary>
-
-![pytest](evidence/pytest.png)
-
-</details>
+The [Actions tab](https://github.com/techjourney001/cdd-remediation-lakehouse/actions/workflows/ci.yml) shows every run.
 
 ---
 

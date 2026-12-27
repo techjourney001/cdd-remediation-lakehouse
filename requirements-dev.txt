@@ -1,6 +1,6 @@
-pytest
-ruff
-pandas
-numpy
+pytest==9.2.0
+ruff==0.17.8
+pandas==3.1.2
+numpy==2.4.6
 pyspark==4.0.1
 delta-spark==4.0.1

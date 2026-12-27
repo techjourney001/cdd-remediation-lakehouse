@@ -1,2 +1,2 @@
 # Show SQL in the language statistics
-*.sql linguist-detectable
+*.sql linguist-language=SQL linguist-detectable=true
