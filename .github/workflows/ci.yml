@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   python:
     name: Lint and unit tests
@@ -38,7 +41,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dbt
-        run: pip install dbt-databricks
+        run: pip install dbt-databricks==1.13.1
       - name: Write a CI profile (no real credentials needed to parse)
         run: |
           mkdir -p ~/.dbt

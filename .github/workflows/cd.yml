@@ -8,6 +8,12 @@ on:
     branches: [main]
   workflow_dispatch:          # allows a manual deploy from the Actions tab
 
+permissions:
+  contents: read
+
+concurrency:                  # one deployment at a time
+  group: deploy-prod
+
 jobs:
   deploy:
     name: Deploy bundle to prod
@@ -20,7 +26,7 @@ jobs:
       BUNDLE_VAR_notification_email: ${{ secrets.NOTIFICATION_EMAIL }}
     steps:
       - uses: actions/checkout@v7
-      - uses: databricks/setup-cli@main
+      - uses: databricks/setup-cli@29d6ef6fff8633171b332ddf59dcf0989cb3c42f   # v1.33.0
       - name: Validate bundle
         run: databricks bundle validate -t prod
       - name: Deploy bundle
