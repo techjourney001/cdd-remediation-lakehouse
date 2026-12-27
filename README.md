@@ -253,7 +253,7 @@ run_cdd_job (DatabricksRunNowOperator) ──► check_output_rows  (review queu
                                        └─► check_duplicates   (duplicate rate < 5%)
 ```
 
-Both runs on 16 Dec 2026 finished green: the Databricks job took 2–4 minutes and each check a few seconds.
+In the run on 27 Dec 2026 all three tasks succeeded at the first attempt: the Databricks job took 5 minutes, including time in the queue, and each check about 5 seconds.
 Setup steps are in [airflow/README.md](airflow/README.md).
 
 ![Airflow DAG run](evidence/airflow-dag-run.png)
@@ -333,8 +333,6 @@ The business rules are plain Python and the transformations are standard PySpark
 |---|---|---|---|
 | Auto Loader | Spark file stream | The `source` argument of `ingest()` | **Verified**: the tests run this way |
 | Databricks compute | Any Spark 4 with Delta Lake, such as Amazon EMR or Google Dataproc | Notebook widgets, volume paths and the deployment | Transformations and merges **verified** on open-source Spark in CI; the cloud services are by design |
-| Gold in PySpark | Gold in dbt | Nothing: both exist | **Verified** by the parity test |
-| Databricks schedule | Apache Airflow | The DAG gets a schedule, the job loses its own | **Verified** on demand |
 | Unity Catalog | AWS Lake Formation, Microsoft Purview | Notebook 04: tags and masking are specific to the catalog | By design |
 
 ---
