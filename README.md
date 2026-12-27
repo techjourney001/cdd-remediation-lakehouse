@@ -334,6 +334,22 @@ Platform details are kept at the edges, so one layer can change without rewritin
 - the catalog, schema, folders and file source are passed in as parameters
 - the job is defined as code, and any scheduler can start it through an API
 
+```mermaid
+flowchart LR
+    ST["<b>File storage</b><br/>Managed volume<br/>⇄ S3 · Azure Data Lake<br/>Google Cloud Storage"]:::design --> IN
+    IN["<b>Ingestion</b><br/>Auto Loader<br/>⇄ Spark file stream"]:::verified --> CORE
+    OR["<b>Orchestration</b><br/>Databricks schedule<br/>⇄ Airflow · Dagster<br/>Azure Data Factory"]:::verified --> CORE
+    CORE["<b>src/cdd</b><br/>business rules,<br/>quality checks,<br/>transformations<br/><i>stays the same</i>"]:::core
+    CORE --> CO["<b>Compute</b><br/>Databricks serverless<br/>⇄ open-source Spark<br/>EMR · Dataproc"]:::verified
+    CORE --> GO["<b>Gold models</b><br/>PySpark and dbt<br/>⇄ Snowflake · BigQuery"]:::design
+    CORE --> GV["<b>Governance</b><br/>Unity Catalog<br/>⇄ AWS Lake Formation<br/>Microsoft Purview"]:::design
+    classDef core fill:#1f4e79,stroke:#1f4e79,color:#ffffff
+    classDef verified fill:#d9f2e3,stroke:#1a7f37,stroke-width:2px,color:#10331c
+    classDef design fill:#f3f4f6,stroke:#6b7280,stroke-dasharray:5 4,color:#1f2937
+```
+
+Blue: stays the same. Green: verified, at least one of the options has been run. Grey, dashed: by design, not run yet.
+
 | Layer | Used here | Can switch to | How to switch | Status |
 |---|---|---|---|---|
 | Ingestion | Auto Loader | Spark file stream | Pass `source="csv"` to `ingest()` | **Verified** in the tests |
