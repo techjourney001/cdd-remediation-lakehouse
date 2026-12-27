@@ -31,6 +31,7 @@ It turns raw customer and transaction records into a prioritised review queue fo
 | **Tested** | 53 tests, 18 of them on Spark and Delta tables. An independent pandas script recalculates the recorded figures. |
 | **Deployed as code** | Separate dev and prod schemas. After CI passes on `main`, GitHub Actions deploys the job with Databricks Asset Bundles. |
 | **Governed** | 30 personal-data columns tagged in Unity Catalog, and a view that masks customer names. |
+| **Portable by design** | Rules and transformations do not depend on Databricks. Storage, ingestion, compute and scheduler can each be [switched](#swap-a-platform). |
 | **Ready to operate** | A [runbook](docs/runbook.md) for failed runs, new extracts, undoing a release and changing the token. |
 
 ![Prod job run in Databricks: five tasks, all succeeded](evidence/prod-job.png)
@@ -327,13 +328,32 @@ An independent project, built to the standards of a production system. Each one 
 
 ## Swap a platform
 
-The business rules are plain Python and the transformations are standard PySpark, so most of the code does not depend on Databricks.
+Platform details are kept at the edges, so one layer can change without rewriting the others:
 
-| Component | Can be replaced by | What changes | Status |
-|---|---|---|---|
-| Auto Loader | Spark file stream | The `source` argument of `ingest()` | **Verified**: the tests run this way |
-| Databricks compute | Any Spark 4 with Delta Lake, such as Amazon EMR or Google Dataproc | Notebook widgets, volume paths and the deployment | Transformations and merges **verified** on open-source Spark in CI; the cloud services are by design |
-| Unity Catalog | AWS Lake Formation, Microsoft Purview | Notebook 04: tags and masking are specific to the catalog | By design |
+- the business rules are plain Python, and every transformation takes DataFrames and returns a DataFrame
+- the catalog, schema, folders and file source are passed in as parameters
+- the job is defined as code, and any scheduler can start it through an API
+
+| Layer | Used here | Can switch to | How to switch | Status |
+|---|---|---|---|---|
+| Ingestion | Auto Loader | Spark file stream | Pass `source="csv"` to `ingest()` | **Verified** in the tests |
+| Environment | `workspace.cdd` | Another catalog or schema | Set the bundle variables `catalog` and `schema`. The dbt source and the Airflow checks name `workspace.cdd` themselves | **Verified**: dev and prod use different schemas |
+| Orchestration | Databricks schedule, or Airflow on demand | Azure Data Factory, AWS Step Functions, Dagster | Start the job through the Databricks Jobs API, as the [Airflow DAG](airflow/dags/cdd_remediation_dag.py) does | **Verified** with Airflow |
+| Compute | Databricks serverless | Amazon EMR, Google Dataproc, or any Spark 4 with Delta Lake | Keep `src/cdd`. Replace the notebook widgets, the volume paths and the bundle | **Verified** for `src/cdd` on open-source Spark in CI; cloud services *by design* |
+| Cloud | One Databricks workspace | Databricks on AWS, Azure or Google Cloud | Change the `DATABRICKS_HOST` and `DATABRICKS_TOKEN` secrets, deploy the bundle, upload the files | *By design* |
+| File storage | Managed volume | Amazon S3, Azure Data Lake Storage, Google Cloud Storage | Create the `raw` volume as an external volume on the bucket. The path in the code stays the same | *By design* |
+| Gold models | PySpark and dbt, with the same results | Snowflake or BigQuery, through dbt | Change the dbt profile and source, and the Databricks functions in the models, such as `array_compact` and `count_if` | *By design* |
+| Governance | Unity Catalog | AWS Lake Formation, Microsoft Purview | Keep the lists of tables and personal-data columns in notebook 04. Replace the statements that apply them | *By design* |
+| CI/CD | GitHub Actions | Azure DevOps, GitLab CI | Run the same commands: `ruff`, `pytest`, `dbt parse`, `databricks bundle deploy` | *By design* |
+
+**Verified** means it has been run. *By design* means the switching point exists, but that platform has not been run yet.
+
+For example, the same function reads files on Databricks and on open-source Spark:
+
+```python
+ingest(spark, "customers", folder, checkpoints)                  # Auto Loader
+ingest(spark, "customers", folder, checkpoints, source="csv")    # Spark file stream
+```
 
 ---
 
