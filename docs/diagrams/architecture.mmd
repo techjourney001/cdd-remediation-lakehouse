@@ -1,0 +1,40 @@
+---
+config:
+  look: classic
+  theme: base
+  themeVariables:
+    fontFamily: Arial
+    primaryColor: "#eaf2fb"
+    primaryBorderColor: "#1f4e79"
+    primaryTextColor: "#1f2937"
+    lineColor: "#475569"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#94a3b8"
+    fontSize: 20px
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    useMaxWidth: false
+    wrappingWidth: 400
+    nodeSpacing: 22
+    rankSpacing: 30
+---
+flowchart TB
+    GEN["Python data generator<br/>simulated customers,<br/>owners, transactions"] -->|CSV upload<br/>Databricks CLI| VOL[("Unity Catalog volume<br/>/Volumes/workspace/cdd/raw")]
+
+    subgraph LAKEHOUSE["Databricks Lakehouse · Delta tables"]
+        BR["Bronze<br/>Auto Loader: new files only<br/>raw, all text, audit columns"] -->|MERGE| SI["Silver<br/>typed · customer history<br/>addresses standardised<br/>duplicates linked"]
+        SI --> QG{"Quality gate<br/>stops the job if<br/>a rule fails"}
+        QG --> POP["Population<br/>overdue reviews"]
+        QG --> DQ["Data quality<br/>completeness"]
+        QG --> MDR["MDR gaps<br/>per customer"]
+        QG --> TXN["Transaction flags<br/>structuring · high-risk · large"]
+        QG --> NET["Entity links<br/>shared address ·<br/>owner is customer"]
+        POP & DQ & MDR & TXN --> GOLD["Gold<br/>review priority queue"]
+        SI --> DBT["dbt (SQL)<br/>staging → intermediate → marts<br/>19 tests"]
+        DBT -.->|parity test| GOLD
+    end
+
+    VOL --> BR
+    GOLD --> DASH["Databricks dashboard"]
+    NET --> GRAPH["Network graph"]
+    AF["Airflow DAG<br/>on demand + final checks"] -.->|triggers job| BR

@@ -12,3 +12,11 @@
 4. Open a pull request and merge when CI is green. A merge to `main` deploys to prod.
 
 A business rule is changed in `src/cdd/rules.py` first, then in the dbt model that repeats it. The parity test compares both.
+
+## Diagrams
+
+The diagrams in the README are PNG files, so they load quickly. To change one, edit its `.mmd` source in `docs/diagrams/` and export it again:
+
+```bash
+npx -p @mermaid-js/mermaid-cli mmdc -i docs/diagrams/architecture.mmd -o docs/diagrams/architecture.png -s 2
+```
